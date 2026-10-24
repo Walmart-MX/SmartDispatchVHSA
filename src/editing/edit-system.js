@@ -4,11 +4,9 @@
  *
  * CAMBIO (integración Reporte WTMS — 4ª fuente obligatoria, jul-2026):
  *   Se agregan dos campos editables — '_ID_RETORNO' (label 'ID RETORNO')
- *   y '_CARTA_PORTE' (label 'CARTA PORTE') — para resolver manualmente
- *   el "doble dato" que reporta la regla SVE 'wtms_ambiguous'.
- *   saveAndRevalidate() recalcula row['_wtmsAmbiguous'] cuando se edita
- *   cualquiera de esos dos campos, para que runSVE() ya no lo marque
- *   crítico una vez resuelto.
+ *   y '_CARTA_PORTE' (label 'CARTA PORTE'). El doble ID de retorno ya no
+ *   usa la bandera _wtmsAmbiguous (nadie la leía): lo detecta y resuelve
+ *   features/validation/retorno-dup.js (oct-2026), con su propia tarjeta.
  *
  * CAMBIO (rediseño Mesa de Trabajo — mockup jul-2026):
  *   saveAndRevalidate() ahora:
@@ -37,8 +35,7 @@
  *   pero aplica VARIOS campos a la vez con un timestamp compartido
  *   (ver ui.js → _fixCardMarchamo()/MULTI_RULES). Reutiliza
  *   applyFieldEdit() por cada campo, así que la propagación de
- *   licencia y el recálculo de _wtmsAmbiguous (si aplicaran) siguen
- *   siendo el único lugar que los define — sin duplicar lógica.
+ *   licencia sigue siendo el único lugar que la define — sin duplicar lógica.
  *
  * Dependencias:
  *   - State (core/state.js)
@@ -52,6 +49,7 @@ import { State } from '../core/state.js';
 import { escH } from '../utils/dom.js';
 import { UI } from '../ui/ui.js';
 import { runSVE } from '../features/validation/sve.js';
+import { Autosave } from '../features/autosave.js';   // faltaba desde el inicio: el autoguardado tras editar lanzaba ReferenceError
 import { addOperator } from '../features/catalog.js';
 import { normOp } from '../utils/format.js';
 
@@ -187,7 +185,7 @@ document.getElementById('editDrawerRuta').textContent =
   /**
    * Aplica un cambio de campo a una o más filas, con los mismos efectos
    * secundarios que antes vivían solo dentro de saveAndRevalidate():
-   * recálculo de _wtmsAmbiguous, propagación de Licencia a todas las
+   * propagación de Licencia a todas las
    * entregas del mismo operador + sincronización con el catálogo, y
    * registro en State.edits (auditoría + fuente del status pill
    * "Corregida" en la Mesa de Trabajo).
@@ -196,8 +194,8 @@ document.getElementById('editDrawerRuta').textContent =
    * inline en el forEach de saveAndRevalidate() y solo la usaba el
    * drawer completo. Se extrae aquí para que las tarjetas de
    * "corrección rápida" de Correcciones (un campo, un valor) la
-   * reutilicen sin duplicar la propagación de licencia ni el recálculo
-   * de WTMS ambiguo — un solo lugar define "qué pasa cuando cambia
+   * reutilicen sin duplicar la propagación de licencia
+   * — un solo lugar define "qué pasa cuando cambia
    * este campo", sin importar desde qué pantalla se editó.
    *
    * No-op silencioso por fila si newVal es idéntico al valor actual —
@@ -224,12 +222,6 @@ document.getElementById('editDrawerRuta').textContent =
       if (newVal === oldVal) return;
       row[field] = newVal;
       appliedAny = true;
-
-      if (field === '_ID_RETORNO' || field === '_CARTA_PORTE') {
-        row['_wtmsAmbiguous'] =
-          String(row['_ID_RETORNO']  || '').includes(',') ||
-          String(row['_CARTA_PORTE'] || '').includes(',');
-      }
 
       if (field === '_LIC') {
         row['LIC.'] = newVal;
@@ -308,6 +300,17 @@ document.getElementById('editDrawerRuta').textContent =
     const val = String(newVal || '').trim();
     if (!val) return false;
     const applied = EditSystem.applyFieldEdit(rowIds, field, val);
+    if (applied) EditSystem._revalidateAfterEdit();
+    return applied;
+  },
+
+  /**
+   * Vacía un campo con auditoría + revalidación (quickFix ignora vacíos a
+   * propósito). Lo usa "Ya la solicité" del ID de retorno descartado.
+   * @returns {boolean} true si se aplicó al menos un cambio real
+   */
+  clearField(rowIds, field) {
+    const applied = EditSystem.applyFieldEdit(rowIds, field, '');
     if (applied) EditSystem._revalidateAfterEdit();
     return applied;
   },

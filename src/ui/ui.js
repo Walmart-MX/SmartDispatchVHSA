@@ -230,6 +230,8 @@ import { priorityTier } from '../features/incidents/incident-engine.js';
 import { INCIDENT_TYPES } from '../features/incidents/incident-types.js';
 import { getInlineFix } from '../features/incidents/inline-fix.js';
 import { renderCitaPatterns as _renderCitaPatterns, setCitaPatternStatus as _setCitaPatternStatus } from './cita-pattern-ui.js';
+import { retornoDupCard, retornoCancelCard } from './retorno-dup-ui.js';
+import { RULE_RETORNO_DUP, RULE_RETORNO_CANCEL } from '../features/validation/retorno-dup.js';
 import { Motion } from '../theme-engine/motion.js';
 
 let Events;
@@ -251,7 +253,7 @@ let _prepEditMode = false;
 // ── Correcciones — clasificación de incidencias (NUEVO, mockup jul-2026) ──
 // Reglas cuyo issue mapea 1:1 a UN solo campo editable — candidatas a
 // tarjeta de "corrección rápida" (input inline). Cualquier otra regla
-// CRÍTICA/ADVERTENCIA (dup_march, no_pdf, wtms_ambiguous, cat_dup) se
+// CRÍTICA/ADVERTENCIA (dup_march, no_pdf, cat_dup) se
 // muestra como tarjeta "Revisar", que abre el drawer completo — no
 // tienen un único campo+valor claro que resolver con un input suelto.
 // no_ventana/no_pool (CAMBIO jul-2026: ahora SVE_INFO, ver sve.js) ya
@@ -951,8 +953,7 @@ showAuthFull() {
     }
     if (ringNum) Motion.animateNumber(ringNum, quality, { suffix: '%' });
 
-    const { quick, review, confirm, multi } = UI._buildFixBuckets();
-    const currentTotal = quick.length + review.length + confirm.length + multi.length;
+    const { pending: currentTotal } = UI._buildFixBuckets();
     const resolved = _fixPeakTotal !== null ? Math.max(0, _fixPeakTotal - currentTotal) : 0;
     const total = State.merged.length;
 
@@ -1045,16 +1046,24 @@ showAuthFull() {
    */
   _buildFixBuckets() {
     const issues = State.sveIssues || [];
-    const quick = [], review = [], confirm = [], multi = [];
+    const retorno = [], quick = [], review = [], confirm = [], multi = [];
     issues.forEach(issue => {
+      if (issue.rule === RULE_RETORNO_DUP) { retorno.push(issue); return; }   // siempre primero
       if (issue.sev !== SVE_CRIT && issue.sev !== SVE_WARN) return;
       if (CONFIRM_RULES.has(issue.rule)) { confirm.push(issue); return; }
       if (MULTI_RULES.has(issue.rule) && issue.rowIds && issue.rowIds.length) { multi.push(issue); return; }
       const canQuickFix = QUICKFIX_RULES.has(issue.rule) && QUICKFIX_FIELD_MAP[issue.field] && issue.rowIds && issue.rowIds.length;
       (canQuickFix ? quick : review).push(issue);
     });
-    const info = issues.filter(i => i.rule === 'no_cita');
-    return { quick, review, confirm, multi, info };
+    const info = issues.filter(i => i.rule === 'no_cita' || i.rule === RULE_RETORNO_CANCEL);
+    // Único lugar donde se cuenta lo pendiente (antes se sumaba a mano en 3 sitios).
+    const pending = retorno.length + quick.length + review.length + confirm.length + multi.length;
+    return { retorno, quick, review, confirm, multi, info, pending };
+  },
+
+  /** Tarjeta informativa según la regla. @private */
+  _fixCardInfo(issue) {
+    return issue.rule === RULE_RETORNO_CANCEL ? retornoCancelCard(issue) : UI._fixCardQuick(issue, 'info');
   },
 
   /** Tarjeta de corrección rápida — input inline + Guardar. @private */
@@ -1237,6 +1246,19 @@ showAuthFull() {
   },
 
   /** Pinta la pantalla completa de Correcciones — contador, barra de progreso, lista de tarjetas y la sección aparte de Cita. */
+  /**
+   * Correcciones y Exportación se pintan si las fuentes están completas O si
+   * ya hay un merge en memoria. Tras recuperar el autoguardado las fuentes
+   * crudas no vuelven (no se persisten a propósito: restaurarlas hace que
+   * un merge tardío borre las ediciones), pero el bloqueo del ID de retorno
+   * no se puede forzar y el usuario necesita ver su tarjeta para resolverlo.
+   * @private
+   */
+  _hasWorkingData() {
+    const sourcesOk = Events ? Events.checkSources().ok : true;
+    return sourcesOk || State.merged.length > 0;
+  },
+
   renderFixList() {
     const list      = document.getElementById('fixList');
     const counter   = document.getElementById('fixCounter');
@@ -1262,7 +1284,7 @@ showAuthFull() {
     // resetAll — todos los puntos que ya llaman renderFixList()).
     UI._updateFixContinueBtn();
 
-    const { ok } = Events ? Events.checkSources() : { ok: true };
+    const ok = UI._hasWorkingData();
 
     if (!ok || !State.merged.length) {
       list.innerHTML = '';
@@ -1277,8 +1299,7 @@ showAuthFull() {
       return;
     }
 
-    const { quick, review, confirm, multi, info } = UI._buildFixBuckets();
-    const total = quick.length + review.length + confirm.length + multi.length;
+    const { retorno, quick, review, confirm, multi, info, pending: total } = UI._buildFixBuckets();
 
     if (_fixPeakTotal === null || total > _fixPeakTotal) _fixPeakTotal = total;
     const pct = _fixPeakTotal > 0 ? Math.round((1 - total / _fixPeakTotal) * 100) : (total === 0 ? 100 : 0);
@@ -1295,7 +1316,8 @@ showAuthFull() {
       if (emptySub) emptySub.textContent = 'Ya no quedan incidencias pendientes — continúa al Dashboard de Calidad.';
     } else {
       empty.classList.remove('show');
-      list.innerHTML = quick.map(i => UI._fixCardQuick(i)).join('')
+      list.innerHTML = retorno.map(retornoDupCard).join('')
+        + quick.map(i => UI._fixCardQuick(i)).join('')
         + multi.map(i => UI._fixCardMarchamo(i)).join('')
         + confirm.map(i => UI._fixCardConfirm(i)).join('')
         + review.map(i => UI._fixCardReview(i)).join('');
@@ -1303,7 +1325,7 @@ showAuthFull() {
 
     if (infoWrap) {
       infoWrap.style.display = info.length ? '' : 'none';
-      if (infoList) infoList.innerHTML = info.map(i => UI._fixCardQuick(i, 'info')).join('');
+      if (infoList) infoList.innerHTML = info.map(i => UI._fixCardInfo(i)).join('');
     }
   },
 
@@ -1318,6 +1340,7 @@ showAuthFull() {
     UI._resetSveCounters();
     State.sveHasCritical = false;
     State.sveHasWarnings = false;
+    State.sveRetornoDups = 0;
     State.sveLastQuality = 100;
   },
 
@@ -1403,7 +1426,17 @@ showAuthFull() {
 
     const gate   = document.getElementById('exportGate');
     const btnExp = document.getElementById('btnExport');
-    if (State.sveHasCritical) {
+    if (State.sveRetornoDups) {
+      // ID de retorno duplicado: único bloqueo SIN "Exportar de todas formas".
+      const n = State.sveRetornoDups;
+      gate.classList.remove('warn-only', 'forced');
+      gate.classList.add('on');
+      gate.innerHTML = `<div class="gate-msg" role="alert">
+        <strong>Exportación bloqueada: ${n} ruta${n > 1 ? 's' : ''} con más de un ID de retorno</strong>
+        <span>Decide cuál ID va con la ruta y solicita la cancelación del otro (en Correcciones). Este bloqueo no se puede forzar.</span>
+      </div>`;
+      btnExp.disabled  = true;
+    } else if (State.sveHasCritical) {
       gate.classList.remove('warn-only', 'forced');
       gate.classList.add('on');
       gate.innerHTML = `<div class="gate-msg">
@@ -1462,7 +1495,7 @@ showAuthFull() {
     const sub   = document.getElementById('expSub');
     if (!title || !sub) return;
 
-    const { ok } = Events ? Events.checkSources() : { ok: true };
+    const ok    = UI._hasWorkingData();
     const total  = State.merged.length;
 
     if (!ok || !total) {
@@ -1475,7 +1508,9 @@ showAuthFull() {
     if (State.sveHasCritical) {
       if (icon) { icon.style.background = 'linear-gradient(150deg,var(--red),#B91C1C)'; icon.textContent = '⚠'; }
       title.textContent = 'Exportación bloqueada';
-      sub.textContent = `Hay errores críticos pendientes en ${total} ruta${total!==1?'s':''} — corrígelos antes de continuar, o acepta la responsabilidad abajo.`;
+      sub.textContent = State.sveRetornoDups
+        ? `${State.sveRetornoDups} ruta${State.sveRetornoDups !== 1 ? 's' : ''} con más de un ID de retorno: decide cuál ID va con la ruta y solicita la cancelación del otro. No se puede exportar hasta resolverlo.`
+        : `Hay errores críticos pendientes en ${total} ruta${total!==1?'s':''} — corrígelos antes de continuar, o acepta la responsabilidad abajo.`;
       return;
     }
 
@@ -1491,8 +1526,7 @@ showAuthFull() {
     const overlay = document.getElementById('celebrateOverlay');
     if (!overlay) return;
     const total = State.merged.length;
-    const { quick, review, confirm, multi } = UI._buildFixBuckets();
-    const currentTotal = quick.length + review.length + confirm.length + multi.length;
+    const { pending: currentTotal } = UI._buildFixBuckets();
     const resolved = _fixPeakTotal !== null ? Math.max(0, _fixPeakTotal - currentTotal) : 0;
 
     const rutasEl = document.getElementById('celebrateRutas');
@@ -2009,6 +2043,7 @@ showAuthFull() {
     State.sveIssues = [];
     State.sveHasCritical = false;
     State.sveHasWarnings = false;
+    State.sveRetornoDups = 0;
     State.sveLastQuality = 100;
     State.captureStartedAt = null;
 

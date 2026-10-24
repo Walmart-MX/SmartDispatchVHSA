@@ -198,6 +198,9 @@
  */
 import { State } from '../../core/state.js';
 import { getMapped } from '../../core/constants.js';
+import {
+  RULE_RETORNO_DUP, RULE_RETORNO_CANCEL, RETORNO_DUP_LEGEND, findRetornoDups, pendingCancellations
+} from './retorno-dup.js';
 
 export const SVE_CRIT = 'CRÍTICA';
 export const SVE_WARN = 'ADVERTENCIA';
@@ -207,7 +210,8 @@ export const SVE_ICONS = {
   'dup_march':'🔖','dup_march_ruta':'🔁','dup_march_self':'♻️','missing_ruta':'🔴','missing':'🟠',
   'no_march':'🔴','zero_tar':'📐','high_tar':'📐','no_pdf':'🟡',
   'no_fac':'ℹ️','bad_march':'ℹ️','bad_fact':'🧾','integrity':'🔗','no_ventana':'📇','no_pool':'🚚','cat_dup':'🗂️','time_anomaly':'⏱️',
-  'no_cita':'📅','pdf_ambiguous':'🧩','dette_sin_pdf':'🚫'
+  'no_cita':'\u{1F4C5}','pdf_ambiguous':'\u{1F9E9}','dette_sin_pdf':'\u{1F6AB}',
+  [RULE_RETORNO_DUP]: '\u{1F500}', [RULE_RETORNO_CANCEL]: '\u{1F4E8}'
 };
 
 /**
@@ -255,6 +259,17 @@ export function runSVE(rows, screenCount, excludedCount) {
                dette:  String(dette||'').trim() });
 
   const matched = rows.filter(r => r._matched);
+
+  // 0: ID de RETORNO duplicado — PRIMERA regla a propósito (sale arriba en
+  // Correcciones) y la única crítica que NO se puede forzar: bloquea la
+  // exportación hasta que el usuario elige el ID (ver retorno-dup.js).
+  const retornoDups = findRetornoDups(rows);
+  retornoDups.forEach(d => rawAdd(SVE_CRIT, RULE_RETORNO_DUP, d.ruta, 'ID RETORNO',
+    `La ruta ${d.ruta} tiene ${d.ids.length} ID de retorno: ${d.ids.join(', ')}.`,
+    RETORNO_DUP_LEGEND, d.ids.join(','), d.rowIds));
+  pendingCancellations(rows).forEach(c => rawAdd(SVE_INFO, RULE_RETORNO_CANCEL, c.ruta, 'ID RETORNO',
+    `Solicita la cancelación del ID ${c.ids.join(', ')} (no va con la ruta ${c.ruta}).`,
+    'Pide la cancelación en WTMS y marca "Ya la solicité".', c.ids.join(','), c.rowIds));
 
   // A: Marchamos duplicados — CUALQUIER repetición del mismo marchamo
   // es un error, sin importar si ocurre entre rutas distintas, entre
@@ -737,6 +752,7 @@ export function runSVE(rows, screenCount, excludedCount) {
   State.sveHasCritical = nCrit > 0;
   State.sveHasWarnings = nWarn > 0;
   State.sveLastQuality = quality;
+  State.sveRetornoDups = retornoDups.length;
 
   return { issues, quality, nCrit, nWarn, nInfo, nPass };
 }

@@ -216,6 +216,7 @@ import { detectTipoCarga, clasificarTipoCarga } from '../processors/pdf-trip-typ
 import { processXLS } from '../processors/excel.js';
 import { DespachoPanel } from '../features/despacho-panel.js';
 import { processWTMS } from '../processors/wtms.js';
+import { findRetornoDups, RETORNO_DUP_LEGEND } from '../features/validation/retorno-dup.js';
 import { processInvoiceReport } from '../processors/invoice-report.js';
 import { applyDesco, dropSinPdf } from '../processors/desco.js';
 import { setSourceMode } from '../features/source-mode.js';
@@ -744,7 +745,21 @@ export const Events = {
     Events.finalizeAndExport({ exportType: 'despacho', action: 'clean' });
   },
 
+  /**
+   * Candado del ID de retorno duplicado — único bloqueo que NO se puede
+   * forzar. Se recalcula sobre State.merged (no confía en flags de UI).
+   * @returns {boolean} true = exportación rechazada
+   */
+  _retornoDupBlocks() {
+    const dups = findRetornoDups(State.merged);
+    if (!dups.length) return false;
+    const rutas = dups.map(d => d.ruta).join(', ');
+    UI.showErrors([`Exportación bloqueada: ruta${dups.length > 1 ? 's' : ''} ${rutas} con más de un ID de retorno. ${RETORNO_DUP_LEGEND}`]);
+    return true;
+  },
+
   handleForceExport() {
+    if (Events._retornoDupBlocks()) return;
     const ts   = new Date().toLocaleString('es-MX');
     const user = State.user || 'desconocido';
     const nc   = parseInt(document.getElementById('sveCrit').textContent || '0', 10);
@@ -759,6 +774,7 @@ export const Events = {
 
   async finalizeAndExport(auditMeta = {}) {
     if (!State.merged.length) return;
+    if (Events._retornoDupBlocks()) return;
     const ts   = new Date().toLocaleString('es-MX');
     const user = State.user || 'desconocido';
 

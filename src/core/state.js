@@ -114,6 +114,7 @@ export const State = {
   sveIssues: [],
   sveHasCritical: false,
   sveHasWarnings: false,
+  sveRetornoDups: 0,   // rutas con más de un ID de retorno: bloqueo SIN opción de forzar (features/validation/retorno-dup.js)
   sveLastQuality: 100,
   // sveAuditLog — historial en memoria de acciones de exportación (clean/forced/warned) de esta sesión.
   sveAuditLog: [],

@@ -195,6 +195,7 @@ import { CitaPatternStore } from '../features/citas/cita-pattern-store.js';
 import { sampleCitaText } from '../features/citas/cita-pattern-registry.js';
 import { Autosave } from '../features/autosave.js';
 import { ConfirmDialog } from '../ui/confirm-dialog.js';
+import { chooseRetornoFields, CANCEL_FIELD } from '../features/validation/retorno-dup.js';
 import { ModeModal } from '../ui/mode-modal.js';
 import { MODE_SIN_MACRO } from './constants.js';
 import { ThemeEngine } from '../theme-engine/theme-engine.js';
@@ -694,6 +695,27 @@ async function continueInit() {
   if (btnGoFix) btnGoFix.addEventListener('click', () => goStep('fix'));
 
   const handleFixCardClick = async e => {
+    // ID de retorno duplicado (features/validation/retorno-dup.js, ui/retorno-dup-ui.js)
+    const pickBtn = e.target.closest('.fix-retorno-pick');
+    if (pickBtn) {
+      const keep   = pickBtn.dataset.retornoKeep;
+      const ids    = JSON.parse(pickBtn.dataset.retornoIds || '[]');
+      const rowIds = JSON.parse(pickBtn.dataset.fixRowids || '[]');
+      const drop   = ids.filter(id => id !== keep).join(', ');
+      const ok = await ConfirmDialog.confirm({
+        title: `¿El ID ${keep} es el retorno de esta ruta?`,
+        body: `Se quedará ${keep} en todas sus entregas. Después solicita en WTMS la cancelación de ${drop}: queda como recordatorio en Correcciones.`,
+        confirmLabel: `Quedarme con ${keep}`
+      });
+      if (!ok) return;
+      Motion.runSaveSequence(pickBtn.closest('.fix-card'), pickBtn, () => EditSystem.quickFixMulti(rowIds, chooseRetornoFields(keep, ids)));
+      return;
+    }
+    const cancelDoneBtn = e.target.closest('.fix-retorno-done');
+    if (cancelDoneBtn) {
+      EditSystem.clearField(JSON.parse(cancelDoneBtn.dataset.fixRowids || '[]'), CANCEL_FIELD);
+      return;
+    }
     const confirmBtn = e.target.closest('.fix-confirm-btn');
     if (confirmBtn) {
       const ruta  = confirmBtn.dataset.confirmRuta;

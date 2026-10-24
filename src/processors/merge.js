@@ -362,8 +362,8 @@ export function runMerge() {
     // ── Cruce con el Reporte WTMS (4ª fuente) ──
     // Status.ID'S MASTER (despRow.idIda) == WTMS.ID de la carga (State.wtmsData key)
     // ver processors/wtms.js, cabecera. "Doble dato" (siguienteCarga con
-    // coma) se marca como _wtmsAmbiguous para que el usuario lo resuelva
-    // manualmente vía EditSystem (_ID_RETORNO / _CARTA_PORTE editables).
+    // coma) lo detecta features/validation/retorno-dup.js: bloquea la
+    // exportación hasta que el usuario elige el ID en Correcciones.
     const wtmsKey = despRow && despRow.idIda ? String(despRow.idIda).trim() : '';
     const wtmsRow = wtmsKey ? (State.wtmsData.get(wtmsKey) || null) : null;
     if (wtmsRow) {
@@ -372,9 +372,6 @@ export function runMerge() {
     } else {
       nr['_CARTA_PORTE'] = ''; nr['_ID_RETORNO'] = '';
     }
-    nr['_wtmsAmbiguous'] =
-      String(nr['_ID_RETORNO']  || '').includes(',') ||
-      String(nr['_CARTA_PORTE'] || '').includes(',');
 
     // ── Calendario fiscal Walmart (DIA/SW) ──
     // No bloquea el resto del merge si la fecha no tiene FY configurado
