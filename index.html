@@ -655,6 +655,45 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 .fix-empty-sub{font-size:12px;color:var(--text-3)}
 
 .fix-info-section{margin-top:28px}
+
+/* ── Cambios guardados (ui/fix-changes.js) — NUEVO (oct-2026) ──
+   Una línea cerrada; abierta, una fila por guardado separada por líneas
+   finas, sin tarjetas. del/ins con texto, no solo color (WCAG 1.4.1). */
+.fix-changes{margin-top:22px;border-top:1px solid var(--border)}
+.fix-changes>summary{
+  display:flex;align-items:baseline;gap:10px;padding:12px 2px;cursor:pointer;
+  font-size:12.5px;font-weight:700;color:var(--text-2);list-style:none;
+}
+/* display:flex le quita a <summary> su triángulo nativo; sin él no parece desplegable. */
+.fix-changes>summary::-webkit-details-marker{display:none}
+.fix-changes>summary::before{content:'\25B8';display:inline-block;color:var(--text-3);transition:transform .15s}
+.fix-changes[open]>summary::before{transform:rotate(90deg)}
+.fix-changes>summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.fix-changes-hint{font-weight:400;color:var(--text-3)}
+.fix-changes[open] .fix-changes-hint{display:none}
+.fix-changes-list{list-style:none;margin:0;padding:0}
+.fix-change{
+  display:grid;grid-template-columns:minmax(90px,auto) 1fr auto auto;align-items:center;gap:6px 16px;
+  padding:10px 2px;border-top:1px solid var(--border);
+}
+.fix-change-where{display:flex;flex-direction:column}
+.fix-change-diff{margin:0;display:flex;flex-direction:column;gap:3px}
+.fix-change-row{display:flex;align-items:baseline;gap:10px;font-size:12px}
+.fix-change-row dt{min-width:96px;color:var(--text-3);font-size:11px}
+.fix-change-row dd{margin:0;font-family:var(--mono);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fix-change-row del{color:var(--text-3)}
+.fix-change-row ins{text-decoration:none;font-weight:700;color:var(--text)}
+.fix-change-row .fix-change-empty{font-family:var(--ui);font-style:italic;font-weight:400;text-decoration:none}
+.fix-change-arrow{color:var(--text-3)}
+.fix-change-meta{font-size:11px;color:var(--text-3);white-space:nowrap}
+.fix-change-locked{font-size:11px;color:var(--text-3);max-width:180px}
+.fix-undo-btn{
+  background:none;border:1px solid var(--border-2);color:var(--text-2);padding:6px 12px;border-radius:4px;
+  font-size:11.5px;font-weight:700;
+}
+.fix-undo-btn:hover{border-color:var(--text-2);color:var(--text)}
+.fix-undo-btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (max-width:720px){.fix-change{grid-template-columns:1fr auto}.fix-change-diff{grid-column:1/-1}}
 .fix-info-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .fix-info-hd .eyebrow{margin-bottom:0}
 .fix-info-hd span{font-size:11px;color:var(--text-3)}
@@ -1359,6 +1398,15 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
         <div class="fix-empty-sub" id="fixEmptySub">Completa las 4 fuentes en Preparación para empezar a corregir.</div>
         <div style="margin-top:18px"><button class="btn btn-amber" id="btnGoQuality">Ver Dashboard de Calidad →</button></div>
       </div>
+
+      <!-- Cambios guardados — NUEVO (oct-2026). Antes (lo que detectó la
+           app) contra después (lo corregido) de cada guardado, con
+           Deshacer. Cerrado por defecto: lo terminado ocupa una línea.
+           Contenido: ui/fix-changes.js. Clic de Deshacer: core/app.js. -->
+      <details class="fix-changes" id="fixChangesSection" hidden>
+        <summary><span id="fixChangesCount">0 cambios guardados</span><span class="fix-changes-hint">ver antes y después</span></summary>
+        <ul class="fix-changes-list" id="fixChangesList"></ul>
+      </details>
 
       <!-- Cita — SIEMPRE informativa, nunca bloquea la exportación.
            Se muestra aparte y NO cuenta en el contador de incidencias

@@ -69,20 +69,8 @@
   to   { opacity: 1; transform: none; }
 }
 
-/* ══ Secuencia de guardado de tarjetas — Motion.runSaveSequence() ══ */
-.mi-btn-spin { color: transparent !important; }
-.mi-btn-spin::after {
-  content: '';
-  position: absolute;
-  inset: 0; margin: auto;
-  width: 14px; height: 14px;
-  border-radius: 50%;
-  border: 2px solid #1A0F00;
-  border-top-color: transparent;
-  animation: miSpin .6s linear infinite;
-}
-[data-theme="dark"] .mi-btn-spin::after { border-color: #fff; border-top-color: transparent; }
-@keyframes miSpin { to { transform: rotate(360deg); } }
+/* ══ Secuencia de guardado de tarjetas — Motion.runSaveSequence() ══
+   (oct-2026: sin spinner; el guardado es síncrono, ver motion.js) */
 
 /* Colapso de altura (260ms) — reutiliza `transition:all .3s ease` que
    .fix-card/.fix-card-marchamo YA traen en index.html. NO se fija un
@@ -168,7 +156,7 @@
 @media (prefers-reduced-motion: reduce) {
   .screen, .mi-stagger-in, .mi-shake, .mi-flash, .mi-pop, .mi-ripple,
   .mi-toast, .mi-toast::after, .fix-card, .fix-card-marchamo,
-  .btn, .fix-save, .fix-save-marchamo, .mi-btn-spin::after,
+  .btn, .fix-save, .fix-save-marchamo,
   .celebrate-box, .modal-box, .warn-modal-box, .route-picker-box {
     animation: none !important;
     transition: none !important;

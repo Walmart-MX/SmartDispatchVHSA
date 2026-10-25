@@ -694,6 +694,26 @@ async function continueInit() {
   const btnGoFix = document.getElementById('btnGoFix');
   if (btnGoFix) btnGoFix.addEventListener('click', () => goStep('fix'));
 
+  // ── Correcciones sin mouse (oct-2026) ──
+  // Al guardar, el foco pasa a la tarjeta que queda en el mismo lugar, así
+  // la siguiente corrección es escribir + Enter sin tocar el mouse.
+  const focusFixCardAt = (listId, position) => {
+    const cards = document.querySelectorAll(`#${listId} .fix-card`);
+    const target = cards[Math.min(position, cards.length - 1)];
+    const control = target?.querySelector('.fix-input, button');
+    (control || document.getElementById('btnFixContinue'))?.focus();
+  };
+  /** Anima, guarda y enfoca la siguiente de la misma lista. `commit` devuelve true si cambió algo. */
+  const saveFixCard = (card, btn, commit) => {
+    const list = card.parentElement;
+    const position = [...list.children].indexOf(card);
+    Motion.runSaveSequence(card, btn, () => {
+      // Sin cambio real no se revalida y la tarjeta quedaba colapsada (invisible) con la incidencia viva.
+      if (!commit()) UI.renderFixList();
+      focusFixCardAt(list.id, Math.max(position, 0));
+    });
+  };
+
   const handleFixCardClick = async e => {
     // ID de retorno duplicado (features/validation/retorno-dup.js, ui/retorno-dup-ui.js)
     const pickBtn = e.target.closest('.fix-retorno-pick');
@@ -708,7 +728,7 @@ async function continueInit() {
         confirmLabel: `Quedarme con ${keep}`
       });
       if (!ok) return;
-      Motion.runSaveSequence(pickBtn.closest('.fix-card'), pickBtn, () => EditSystem.quickFixMulti(rowIds, chooseRetornoFields(keep, ids)));
+      saveFixCard(pickBtn.closest('.fix-card'), pickBtn, () => EditSystem.quickFixMulti(rowIds, chooseRetornoFields(keep, ids)));
       return;
     }
     const cancelDoneBtn = e.target.closest('.fix-retorno-done');
@@ -768,7 +788,7 @@ async function continueInit() {
         return;
       }
       const rowIds = JSON.parse(card.dataset.fixRowids || '[]');
-      Motion.runSaveSequence(card, saveMarchBtn, () => EditSystem.quickFixMulti(rowIds, fields));
+      saveFixCard(card, saveMarchBtn, () => EditSystem.quickFixMulti(rowIds, fields));
       return;
     }
     const saveBtn = e.target.closest('.fix-save');
@@ -779,7 +799,7 @@ async function continueInit() {
       const rowIds = JSON.parse(saveBtn.dataset.fixRowids || '[]');
       const fixKey = saveBtn.dataset.fixKey;
       const fixVal = input.value;
-      Motion.runSaveSequence(card, saveBtn, () => EditSystem.quickFix(rowIds, fixKey, fixVal));
+      saveFixCard(card, saveBtn, () => EditSystem.quickFix(rowIds, fixKey, fixVal));
       return;
     }
     const reviewBtn = e.target.closest('.fix-review-btn');
@@ -789,6 +809,26 @@ async function continueInit() {
   };
   document.getElementById('fixList').addEventListener('click', handleFixCardClick);
   document.getElementById('fixInfoList').addEventListener('click', handleFixCardClick);
+
+  // Enter en cualquier campo de una tarjeta = su botón Guardar (el mismo
+  // camino que el clic: validación, animación y foco a la siguiente).
+  const saveFixCardOnEnter = e => {
+    if (e.key !== 'Enter' || e.isComposing || !e.target.matches('.fix-input')) return;
+    const saveBtn = e.target.closest('.fix-card')?.querySelector('.fix-save, [data-fix-role="save-marchamo"]');
+    if (!saveBtn) return;
+    e.preventDefault();
+    saveBtn.click();
+  };
+  document.getElementById('fixList').addEventListener('keydown', saveFixCardOnEnter);
+  document.getElementById('fixInfoList').addEventListener('keydown', saveFixCardOnEnter);
+
+  // Deshacer un guardado desde "Cambios guardados" (ui/fix-changes.js).
+  document.getElementById('fixChangesList').addEventListener('click', e => {
+    const undoBtn = e.target.closest('[data-undo-action]');
+    if (!undoBtn) return;
+    const done = EditSystem.undoAction(undoBtn.dataset.undoAction);
+    Motion.toast(done ? 'Se deshizo el cambio; la incidencia vuelve a la lista si sigue aplicando.' : 'Ese cambio ya no se puede deshacer.', done ? 'ok' : 'warn');
+  });
 
   const btnGoQuality = document.getElementById('btnGoQuality');
   if (btnGoQuality) btnGoQuality.addEventListener('click', () => goStep('quality'));

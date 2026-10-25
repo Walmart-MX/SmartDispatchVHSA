@@ -82,35 +82,31 @@ export function animateNumber(el, value, opts = {}) {
 }
 
 // ── Secuencia de guardado de una tarjeta de corrección ──
-// spinner (550ms) → "\u2713 Guardado" (pausa breve) → colapso de altura
-// (260ms, reutiliza `transition:all .3s ease` que .fix-card ya trae) →
-// recién ENTONCES se dispara `commit` (el guardado real / re-render).
+// "\u2713 Guardado" + colapso de altura (260ms, reutiliza `transition:all
+// .3s ease` que .fix-card ya trae) → recién ENTONCES se dispara `commit`
+// (el guardado real / re-render).
+// CAMBIO (oct-2026): se quitó el spinner de 550ms y la pausa de 300ms.
+// El guardado es síncrono, así que el spinner fingía un trabajo que no
+// existía y sumaba ~1 s de espera por corrección. Con Enter + foco en la
+// siguiente tarjeta (core/app.js), esa espera era justo lo que frenaba.
 export function runSaveSequence(card, btn, commit, opts = {}) {
   if (!card || !btn || !commit || btn.dataset.miBusy === '1') return;
-  const { spinnerMs = 550, doneMs = 300, collapseMs = 260 } = opts;
+  const { collapseMs = 260 } = opts;
 
   if (reduced()) { commit(); return; }
 
   btn.dataset.miBusy = '1';
   btn.disabled = true;
-  btn.classList.add('mi-btn-spin');
-
-  setTimeout(() => {
-    btn.classList.remove('mi-btn-spin');
-    btn.textContent = '\u2713 Guardado'; // \u2713 escapado a propósito — el filtro de emojis de este entorno vacía el glyph literal en llamadas a herramientas
-    setTimeout(() => {
-      // Se mide la altura REAL antes de colapsar (en vez de un
-      // max-height fijo adivinado) — una tarjeta de marchamos puede
-      // tener varias filas, un techo arbitrario la recortaría en su
-      // estado normal. Ver motion.css: .fix-card{overflow:hidden} sin
-      // max-height propio, así que fijarlo aquí no afecta nada hasta
-      // que se agrega .mi-collapse en el mismo tick.
-      card.style.maxHeight = card.scrollHeight + 'px';
-      void card.offsetHeight; // fuerza reflow para que el navegador registre el valor de arriba antes del cambio a 0
-      card.classList.add('mi-collapse');
-      setTimeout(commit, collapseMs);
-    }, doneMs);
-  }, spinnerMs);
+  btn.textContent = '\u2713 Guardado'; // \u2713 escapado a propósito — el filtro de emojis de este entorno vacía el glyph literal en llamadas a herramientas
+  // Se mide la altura REAL antes de colapsar (en vez de un max-height
+  // fijo adivinado) — una tarjeta de marchamos puede tener varias
+  // filas, un techo arbitrario la recortaría en su estado normal. Ver
+  // motion.css: .fix-card{overflow:hidden} sin max-height propio, así
+  // que fijarlo aquí no afecta nada hasta que se agrega .mi-collapse.
+  card.style.maxHeight = card.scrollHeight + 'px';
+  void card.offsetHeight; // fuerza reflow para que el navegador registre el valor de arriba antes del cambio a 0
+  card.classList.add('mi-collapse');
+  setTimeout(commit, collapseMs);
 }
 
 // ── Ráfaga única de partículas (éxito de exportación) — NO es la capa

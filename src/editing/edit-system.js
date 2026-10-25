@@ -52,31 +52,18 @@ import { runSVE } from '../features/validation/sve.js';
 import { Autosave } from '../features/autosave.js';   // faltaba desde el inicio: el autoguardado tras editar lanzaba ReferenceError
 import { addOperator } from '../features/catalog.js';
 import { normOp } from '../utils/format.js';
+import { editActionKey, undoBlocker } from './edit-history.js';
+import { EDITABLE_FIELDS } from './editable-fields.js';
+
+/** Id de un guardado (ver edit-history.js). Date.now() para no chocar con los ids que restaura el autoguardado. */
+let _actionSeq = 0;
+const newActionId = () => `${Date.now()}-${++_actionSeq}`;
 
 let RoutePicker;
 export function _setRoutePicker(rp) { RoutePicker = rp; }
 
-/** Campos editables del drawer — campo, etiqueta y si es crítico */
-export const EDITABLE_FIELDS = [
-  { key:'OPERADOR',    label:'Operador',        crit:true  },
-  { key:'TARIMAS',     label:'Tarimas',          crit:true  },
-  { key:'_LIC',        label:'Licencia',         crit:false },
-  { key:'MARCHAMO 1',  label:'Marchamo 1',       crit:false },
-  { key:'MARCHAMO 2',  label:'Marchamo 2',       crit:false },
-  { key:'MARCHAMO 3',  label:'Marchamo 3',       crit:false },
-  { key:'MARCHAMO 4',  label:'Marchamo 4',       crit:false },
-  { key:'MARCHAMO 5',  label:'Marchamo 5',       crit:false },
-  { key:'FAC_PDF',     label:'Factura',          crit:false },
-  { key:'_ID_RETORNO', label:'ID RETORNO',       crit:false },
-  { key:'_CARTA_PORTE',label:'CARTA PORTE',      crit:false },
-  { key:'CITA',        label:'Cita',             crit:false },
-  { key:'_HR_DESP',    label:'HR. Despacho',     crit:false },
-  { key:'_CASETA',     label:'Salida Caseta',    crit:false },
-  { key:'_WTMS',       label:'Usuario WTMS',     crit:false },
-  { key:'_GLS',        label:'GLS de Embarque',  crit:false },
-  { key:'_HORA_FACT',  label:'Hora Facturación', crit:false },
-  { key:'_MONTO_FACTURA', label:'Monto Factura', crit:false },
-];
+// Movido a editable-fields.js (oct-2026); se re-exporta para no romper imports existentes.
+export { EDITABLE_FIELDS };
 
 export const EditSystem = {
   _currentRowId: null,
@@ -206,11 +193,14 @@ document.getElementById('editDrawerRuta').textContent =
    *   faltante en varias entregas de la misma ruta)
    * @param {string} field — clave del campo en State.merged (ej. 'OPERADOR', '_LIC', 'TARIMAS')
    * @param {string} newVal
-   * @param {{ts?: string}} [opts] — ts opcional para que varios campos de un mismo guardado compartan timestamp
+   * @param {{ts?: string, action?: string}} [opts] — ts y action compartidos
+   *   por todos los campos de un mismo guardado; action agrupa el
+   *   "deshacer" (ver editing/edit-history.js)
    * @returns {boolean} true si se aplicó al menos un cambio real
    */
   applyFieldEdit(rowIds, field, newVal, opts = {}) {
     const ts = opts.ts || new Date().toLocaleString('es-MX');
+    const action = opts.action || newActionId();
     let appliedAny = false;
 
     (rowIds || []).forEach(rowId => {
@@ -247,7 +237,7 @@ document.getElementById('editDrawerRuta').textContent =
         }
       }
 
-      State.edits.push({ rowId, ruta: String(row['RUTA']||''), field, oldVal, newVal, ts, user: State.user });
+      State.edits.push({ rowId, ruta: String(row['RUTA']||''), field, oldVal, newVal, ts, action, user: State.user });
     });
 
     return appliedAny;
@@ -334,16 +324,40 @@ document.getElementById('editDrawerRuta').textContent =
    * @returns {boolean} true si se aplicó al menos un cambio real
    */
   quickFixMulti(rowIds, fields) {
-    const ts = new Date().toLocaleString('es-MX');
+    const opts = { ts: new Date().toLocaleString('es-MX'), action: newActionId() };
     let appliedAny = false;
     Object.entries(fields || {}).forEach(([field, rawVal]) => {
       const val = String(rawVal || '').trim();
       if (!val) return; // campo vacío — se ignora, nunca se envía a applyFieldEdit
-      const applied = EditSystem.applyFieldEdit(rowIds, field, val, { ts });
+      const applied = EditSystem.applyFieldEdit(rowIds, field, val, opts);
       if (applied) appliedAny = true;
     });
     if (appliedAny) EditSystem._revalidateAfterEdit();
     return appliedAny;
+  },
+
+  /**
+   * Deshace UN guardado completo (oct-2026): regresa cada campo a su
+   * valor anterior y borra sus registros de State.edits. Así la fila deja
+   * de verse "Corregida" y la incidencia vuelve a Correcciones si seguía
+   * aplicando. No hace nada si edit-history.js dice que no se puede
+   * (licencia, fila eliminada o campo editado después).
+   * @param {string} key — editActionKey() de la acción
+   * @returns {boolean} true si se deshizo
+   */
+  undoAction(key) {
+    const findRow = id => EditSystem.findByRowId(id)?.row || null;
+    const records = State.edits.filter(e => editActionKey(e) === key);
+    if (!records.length || undoBlocker(records, findRow)) return false;
+    records.forEach(e => {
+      const row = findRow(e.rowId);
+      row[e.field] = e.oldVal;
+    });
+    // En el mismo arreglo, no uno nuevo: Autosave y la Mesa de Trabajo leen State.edits.
+    const kept = State.edits.filter(e => editActionKey(e) !== key);
+    State.edits.splice(0, State.edits.length, ...kept);
+    EditSystem._revalidateAfterEdit();
+    return true;
   },
 
   saveAndRevalidate() {
@@ -353,12 +367,12 @@ document.getElementById('editDrawerRuta').textContent =
     if (!found) { console.warn('[EditSystem] Row disappeared before save:', EditSystem._currentRowId); return; }
 
     const inputs = document.getElementById('editFieldsGrid').querySelectorAll('.edit-field-input');
-    const ts     = new Date().toLocaleString('es-MX');
+    const opts   = { ts: new Date().toLocaleString('es-MX'), action: newActionId() };
 
     inputs.forEach(inp => {
       const field  = inp.dataset.field;
       const newVal = inp.value.trim();
-      EditSystem.applyFieldEdit([EditSystem._currentRowId], field, newVal, { ts });
+      EditSystem.applyFieldEdit([EditSystem._currentRowId], field, newVal, opts);
     });
 
     EditSystem.close();

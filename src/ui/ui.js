@@ -231,6 +231,7 @@ import { INCIDENT_TYPES } from '../features/incidents/incident-types.js';
 import { getInlineFix } from '../features/incidents/inline-fix.js';
 import { renderCitaPatterns as _renderCitaPatterns, setCitaPatternStatus as _setCitaPatternStatus } from './cita-pattern-ui.js';
 import { retornoDupCard, retornoCancelCard } from './retorno-dup-ui.js';
+import { renderFixChanges } from './fix-changes.js';
 import { RULE_RETORNO_DUP, RULE_RETORNO_CANCEL } from '../features/validation/retorno-dup.js';
 import { Motion } from '../theme-engine/motion.js';
 
@@ -310,7 +311,7 @@ const SOURCE_ID = { pdf: 'PDF', xls: 'XLS', wtms: 'WTMS', desp: 'DESP', montos: 
 // constante para no repetir el literal en renderFixList() y para que
 // quede claro cuál es el texto "normal" al que se vuelve cuando
 // State.reviewSessionId se limpia.
-const FIX_SUB_DEFAULT = 'Resuelve cada incidencia sin salir de esta pantalla — un campo, un valor, listo.';
+const FIX_SUB_DEFAULT = 'Escribe el dato y presiona Enter: se guarda y pasas a la siguiente.';
 const FIX_SUB_REVIEW  = '↺ Sesión reabierta desde el Historial — corrige lo pendiente y exporta de nuevo.';
 
 export const UI = {
@@ -1283,6 +1284,7 @@ showAuthFull() {
     // paso por este método (cubre triggerMerge, _revalidateAfterEdit,
     // resetAll — todos los puntos que ya llaman renderFixList()).
     UI._updateFixContinueBtn();
+    renderFixChanges();
 
     const ok = UI._hasWorkingData();
 
