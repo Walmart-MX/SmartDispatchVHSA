@@ -90,7 +90,8 @@ import {
   MAX_MARCH_SLOTS,
   _isValidMarchamo,
   _extractMarchamoAnnotation,
-  _mergeAnnotationMarchamos
+  _mergeAnnotationMarchamos,
+  annotationText
 } from './pdf.js';
 
 /** Zona de encabezado administrativo de Stride — solo página 1, en
@@ -174,14 +175,7 @@ export async function pdfExtractStride(file) {
     const rawAnnots = await page.getAnnotations();
     for (const a of rawAnnots) {
       if (a.subtype !== 'FreeText') continue;
-      let parts = [];
-      if (Array.isArray(a.textContent) && a.textContent.length) {
-        parts = a.textContent.map(s => String(s).trim()).filter(Boolean);
-      } else {
-        const plain = (a.contents || a.alternativeText || '').trim();
-        if (plain) parts = [plain];
-      }
-      const allText = parts.join(' ');
+      const allText = annotationText(a);
       const y_td = pageH - a.rect[3];
 
       // Regla 2: zona de encabezado de página 1 — ni cita ni marchamo.

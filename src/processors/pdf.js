@@ -648,6 +648,32 @@ function _buildCitaVariantMatcher(p) {
   return { dateRe, timeRe, order, yearDigits: p.year_digits === 2 ? 2 : 4 };
 }
 
+/**
+ * Texto de una anotación FreeText TAL COMO SE TECLEÓ (oct-2026).
+ *
+ * Antes se leía primero `textContent`, que pdf.js RECONSTRUYE desde el
+ * dibujo de la anotación. Si quien captura sube el espaciado entre
+ * letras en Edge (operador `Tc` del dibujo), pdf.js mete un espacio
+ * entre cada carácter: "CITA: 24/10/2026 10:10HRS" llegaba como
+ * "C I T A : 2 4 / 1 0 / 2 0 2 6 1 0 : 1 0 H R S" y ninguna cita se
+ * reconocía (docs/24-10: 1128.pdf y 1206.pdf). `/Contents`
+ * (`contentsObj.str` en pdf.js 3.x; `contents` era la propiedad de
+ * versiones viejas, por eso el respaldo de antes nunca corría) es el
+ * texto literal y no depende del dibujo.
+ *
+ * Regresión con el pdf.js de vendor/: 146 PDFs reales, 295 FreeText:
+ * 286 idénticas entre ambas fuentes, las 9 distintas eran justo las
+ * citas espaciadas, 0 sin `/Contents`. `textContent` queda de respaldo.
+ * Exportada para que pdf-stride.js no duplique esta lectura.
+ * @param {object} annotation — elemento de page.getAnnotations()
+ * @returns {string} texto con espacios colapsados
+ */
+export function annotationText(annotation) {
+  const typed = annotation.contentsObj?.str || annotation.contents || '';
+  const drawn = Array.isArray(annotation.textContent) ? annotation.textContent.join(' ') : '';
+  return String(typed || drawn || annotation.alternativeText || '').replace(/\s+/g, ' ').trim();
+}
+
 /** Prueba `text` contra un matcher ya compilado por _buildCitaVariantMatcher(). @private */
 function _matchCitaVariant(text, matcher) {
   const m = text.match(matcher.dateRe);
@@ -701,14 +727,7 @@ export async function pdfExtract(file, citaPatterns = []) {
     const rawAnnots = await page.getAnnotations();
     for (const a of rawAnnots) {
       if (a.subtype !== 'FreeText') continue;
-      let parts = [];
-      if (Array.isArray(a.textContent) && a.textContent.length) {
-        parts = a.textContent.map(s => String(s).trim()).filter(Boolean);
-      } else {
-        const plain = (a.contents || a.alternativeText || '').trim();
-        if (plain) parts = [plain];
-      }
-      const allText   = parts.join(' ');
+      const allText   = annotationText(a);
       const dateMatch = allText.match(/(\d{2}[\/\-]\d{2}[\/\-]\d{4})/);
       const timeMatch = allText.match(/(\d{1,2})[:.;]\s*(\d{2})(?![\/\-\d])/);
       if (!dateMatch) {
