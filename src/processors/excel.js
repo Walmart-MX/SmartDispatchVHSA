@@ -122,10 +122,10 @@ export async function processXLS(file, { mode } = {}) {
   const rawHeader = gridFromA1(wsRuteo)[0] || [];
   const isRaw = isRuteoStatusHeader(rawHeader);
   if (mode === MODE_SIN_MACRO && !isRaw) {
-    throw new Error('Este archivo no es el ESTATUS RUTAS crudo (hoja RUTEO NUEVO con CORTINA / LLEGA / CONGE-REFRI…). Si es el Excel que ya pasó por la macro, cambia a Modo macro.');
+    throw new Error('Este archivo no es el ESTATUS RUTAS crudo (hoja RUTEO NUEVO con CORTINA / LLEGA / CONGE-REFRI…). Si es el Excel que ya pasó por la macro, usa "Usar modo macro" en Preparación (solo para casos puntuales).');
   }
   if (mode === MODE_MACRO && isRaw) {
-    throw new Error('Este archivo es el ESTATUS RUTAS crudo (sin macro). Cambia a Modo sin macro, o sube el Excel que ya pasó por la macro.');
+    throw new Error('Este archivo es el ESTATUS RUTAS crudo. Vuelve a modo sin macro (botón en Preparación), o sube el Excel que ya pasó por la macro.');
   }
   if (isRaw) return readStatusWorkbook(buf, ruteoName, file.name);
 

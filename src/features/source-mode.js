@@ -1,20 +1,20 @@
 /**
  * features/source-mode.js
- * Modo de carga del Excel de rutas: MODO MACRO vs MODO SIN MACRO.
+ * Modo de carga del Excel de rutas: MODO SIN MACRO (principal) y MODO MACRO
+ * (secundario, solo para casos puntuales).
  *
- * Por qué existe: se está migrando de la macro a la app. Mientras dura la
- * transición conviven los dos flujos, y el operador elige cuál usa:
- *   - macro    : Excel ya procesado por la macro (RUTEO NUEVO + CONCENTRADO
- *                FACTURAS). Comportamiento de siempre.
  *   - sinmacro : ESTATUS RUTAS crudo (solo ruteo). La app hace el trabajo de
  *                las macros; no hay concentrado, el GLS sale del Reporte de
- *                Facturación.
- * A futuro solo quedará sin macro; cuando llegue ese día se borra el modo
- * macro y este módulo con él.
+ *                Facturación. Es el modo con el que SIEMPRE arranca la app.
+ *   - macro    : Excel ya procesado por la macro (RUTEO NUEVO + CONCENTRADO
+ *                FACTURAS). Se queda como salida de emergencia: se activa a
+ *                mano desde Preparación ("Usar modo macro") y dura solo esa
+ *                sesión.
  *
- * CAMBIO (oct-2026): la elección YA NO se recuerda en el equipo — se pregunta
- * en CADA apertura de la app (pedido del equipo), así que vive solo en
- * State.mode durante la sesión. Se puede cambiar desde Preparación.
+ * CAMBIO (oct-2026): ya no hay modal al abrir. La app arranca en sin macro y
+ * el modo macro es una opción discreta. No se recuerda en el equipo: al
+ * reabrir la app vuelve a sin macro (salvo que se recupere un Autosave hecho
+ * en modo macro; ese snapshot trae su modo, ver features/autosave.js).
  *
  * Dependencias: State, MODE_MACRO / MODE_SIN_MACRO (core/constants.js)
  */

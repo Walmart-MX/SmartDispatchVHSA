@@ -196,8 +196,7 @@ import { sampleCitaText } from '../features/citas/cita-pattern-registry.js';
 import { Autosave } from '../features/autosave.js';
 import { ConfirmDialog } from '../ui/confirm-dialog.js';
 import { chooseRetornoFields, CANCEL_FIELD } from '../features/validation/retorno-dup.js';
-import { ModeModal } from '../ui/mode-modal.js';
-import { MODE_SIN_MACRO } from './constants.js';
+import { MODE_MACRO, MODE_SIN_MACRO } from './constants.js';
 import { ThemeEngine } from '../theme-engine/theme-engine.js';
 import { Motion } from '../theme-engine/motion.js';
 import { warnIfFiscalYearRunningOut } from './fiscal-calendar.js';
@@ -524,22 +523,13 @@ export async function init() {
  * retiran (reemplazados por el flujo de auth de arriba).
  */
 async function continueInit() {
-  // MODO MACRO / SIN MACRO (oct-2026 — ver features/source-mode.js): se
-  // pregunta en CADA apertura y ANTES de mostrar la app. Aquí solo se ABRE el
-  // modal (no toca State); la elección se APLICA más abajo, en cuanto la UI
-  // está cableada (ver modeReady). Mientras tanto <body class="mode-pending">
-  // mantiene oculto el .shell (index.html), así nunca se ve la interfaz sin
-  // modo elegido aunque la red tarde.
-  const modePicked = ModeModal.choose({ dismissible: false });
-
   Motion.wireButtonRipple(); // idempotente — ver nota en motion.js
 
   renderStepper();
   document.getElementById('btnAdmin').addEventListener('click', () => goStep('admin'));
 
   // FactCache viene de Supabase PAGINADO (puede tardar segundos): corre en
-  // paralelo para no retrasar el modal de modo ni la app (antes era un await
-  // aquí y por eso el modal "aparecía después"). Se FUSIONA en vez de
+  // paralelo para no retrasar la app. Se FUSIONA en vez de
   // reemplazar (FactCache.save() escribe optimista en el mismo Map) y, si el
   // operador ya cargó archivos mientras tanto, se vuelve a cruzar.
   const factCacheReady = Promise.all([FactCache.load(), FactCache.loadLog()]).then(([cache, log]) => {
@@ -569,10 +559,12 @@ async function continueInit() {
   Events.setupDrop('dropDESP', 'fileDESP', files => DespachoPanel.handleFile(files));
   DespachoPanel.wire({ onChange: () => Events.triggerMerge() });
 
-  // MODO MACRO / SIN MACRO: valor de arranque de la tarjeta Excel mientras el
-  // modal (abierto al inicio de continueInit) espera la elección.
-  UI.applySourceMode(MODE_SIN_MACRO);
-  document.getElementById('btnChangeMode').addEventListener('click', () => Events.chooseMode({ dismissible: true }));
+  // MODO SIN MACRO / MACRO (oct-2026 — ver features/source-mode.js): la app
+  // arranca SIEMPRE en sin macro, sin preguntar. El modo macro es una salida
+  // secundaria para casos puntuales (enlace discreto en Preparación).
+  UI.applySourceMode(State.mode);
+  document.getElementById('btnUseMacro').addEventListener('click', () => Events.setMode(MODE_MACRO));
+  document.getElementById('btnUseSinMacro').addEventListener('click', () => Events.setMode(MODE_SIN_MACRO));
 
   document.getElementById('btnGoTable').addEventListener('click', () => goStep('fix'));
 
@@ -1100,12 +1092,6 @@ async function continueInit() {
   UI.updateHealthRail();
   UI.applyMode();
 
-  // La UI ya está cableada y pintada: la elección de modo se aplica en cuanto
-  // llegue, SIN esperar catálogos/historial (red) — y recién ahí se revela la app.
-  const modeReady = modePicked
-    .then(mode => Events.setMode(mode))
-    .then(() => document.body.classList.remove('mode-pending'));
-
   UI.setCatStatus('Cargando catálogo…', 'ok');
   const catResult = await initCatalog();
   UI.renderCatalog();
@@ -1123,9 +1109,9 @@ async function continueInit() {
   UI.renderTodayBanner(todaySession);
   UI.applyMode();
 
-  // El modo debe estar aplicado antes de la recuperación de Autosave, para que
-  // si el snapshot trae un Excel de otro modo, setMode() lo pregunte.
-  await Promise.all([modeReady, factCacheReady]);
+  // El caché de facturas tiene que estar en memoria antes de recuperar el
+  // Autosave, para que el cruce que dispara la recuperación ya lo use.
+  await factCacheReady;
 
   // NUEVO — recuperación de Autosave (ver features/autosave.js). Va al
   // final de continueInit(), con todo ya pintado/cableado, para que

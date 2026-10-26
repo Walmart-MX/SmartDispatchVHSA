@@ -73,6 +73,7 @@ export const Autosave = {
     return {
       savedAt:   Date.now(),
       savedBy:   State.user || null,
+      mode:      State.mode,   // macro es la excepción: el snapshot recuerda en qué modo se trabajó
       pdfData:      _mapToEntries(State.pdfData),
       xlsData:      State.xlsData,
       factData:     _mapToEntries(State.factData),
@@ -142,6 +143,7 @@ export const Autosave = {
   restoreInto(State) {
     const data = _readRaw();
     if (!data) return false;
+    State.mode             = data.mode || State.mode;   // snapshots viejos sin `mode`: se quedan en el actual
     State.pdfData          = new Map(data.pdfData || []);
     State.xlsData           = data.xlsData || null;
     State.factData          = new Map(data.factData || []);

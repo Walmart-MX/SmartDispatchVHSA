@@ -220,8 +220,7 @@ import { findRetornoDups, RETORNO_DUP_LEGEND } from '../features/validation/reto
 import { processInvoiceReport } from '../processors/invoice-report.js';
 import { applyDesco, dropSinPdf } from '../processors/desco.js';
 import { setSourceMode } from '../features/source-mode.js';
-import { MODE_SIN_MACRO } from '../core/constants.js';
-import { ModeModal } from '../ui/mode-modal.js';
+import { MODE_MACRO, MODE_SIN_MACRO } from '../core/constants.js';
 import { ConfirmDialog } from '../ui/confirm-dialog.js';
 import { runMerge } from '../processors/merge.js';
 import { runSVE } from '../features/validation/sve.js';
@@ -506,28 +505,31 @@ export const Events = {
     }
   },
 
-  // ── Modo de carga: MACRO vs SIN MACRO (oct-2026) — ver features/source-mode.js ──
-  // Abre el modal de elección. `dismissible:false` en el primer arranque (no se
-  // puede trabajar sin elegir); true al cambiar desde Preparación.
-  async chooseMode({ dismissible = true } = {}) {
-    const picked = await ModeModal.choose({ current: State.mode, dismissible });
-    if (picked) await Events.setMode(picked);
-  },
-
+  // ── Modo de carga: SIN MACRO (principal) / MACRO (puntual) — ver features/source-mode.js ──
   /**
-   * Cambia de modo. Los dos modos cargan el Excel en formatos distintos,
-   * así que al cambiar se quita el Excel (y su concentrado) ya cargado, previa
-   * confirmación; el resto de fuentes (PDFs, WTMS, despacho, montos) no se toca.
+   * Cambia de modo. Pasar a modo macro SIEMPRE pide confirmación (es la
+   * excepción); volver a sin macro solo si hay un Excel que quitar. Los dos
+   * modos leen el Excel en formatos distintos, así que el ya cargado se quita;
+   * el resto de fuentes (PDFs, WTMS, despacho, montos) no se toca.
    * @returns {Promise<boolean>} true si el modo quedó aplicado
    */
   async setMode(mode) {
     if (mode === State.mode) return true;
     const hasExcel = !!(State.xlsData && State.xlsData.length) || State.factData.size > 0;
-    if (State.mode && hasExcel) {
-      const ok = await ConfirmDialog.confirm({
-        title: 'Cambiar de modo',
-        body: 'El Excel cargado está en el formato del modo anterior. Se quitará para que vuelvas a cargarlo; PDFs, WTMS, despacho y montos se conservan.',
-        confirmLabel: 'Cambiar y quitar Excel', danger: true
+    const toMacro  = mode === MODE_MACRO;
+    if (toMacro || hasExcel) {
+      const keepNote = 'PDFs, WTMS, despacho y montos se conservan.';
+      const ok = await ConfirmDialog.confirm(toMacro ? {
+        title: 'Usar modo macro',
+        body: 'Úsalo solo en casos puntuales: cuando tengas que subir el Excel que ya pasó por la macro ' +
+              '(RUTEO NUEVO + CONCENTRADO FACTURAS). El flujo normal es el modo sin macro.' +
+              (hasExcel ? `<br><br>Se quitará el Ruteo cargado. ${keepNote}` : '') +
+              '<br><br>La próxima vez que abras la app arrancará en modo sin macro.',
+        confirmLabel: 'Usar modo macro'
+      } : {
+        title: 'Volver a modo sin macro',
+        body: `Se quitará el Excel de la macro para que subas el Ruteo (ESTATUS RUTAS). ${keepNote}`,
+        confirmLabel: 'Volver y quitar Excel', danger: true
       });
       if (!ok) return false;
     }
@@ -918,6 +920,7 @@ export const Events = {
   restoreAutosave() {
     if (!Autosave.restoreInto(State)) return false;
 
+    UI.applySourceMode(State.mode);   // el snapshot pudo hacerse en modo macro
     UI.updatePrepView([]);
     UI.renderTable();
     UI.updateStats();

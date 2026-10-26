@@ -129,10 +129,6 @@ button{cursor:pointer;border:none;background:none}
    que ocultar .shell no afecta en nada su propia lógica de
    mostrar/ocultar. Puramente visual — no toca features/auth.js. */
 body:not(.app-authed) .shell{display:none!important}
-/* MODO DE CARGA (oct-2026): el .shell tampoco se ve hasta elegir modo — la
-   clase la quita core/app.js (continueInit → modeReady). El modal es hermano
-   del .shell, así que sigue visible encima del fondo ambiental. */
-body.mode-pending .shell{visibility:hidden}
 
 /* ── SHELL ── (position:relative;z-index:1 NUEVO — Dynamic Experience: mantiene el contenido siempre encima de #ambientHost) */
 .shell{display:flex;flex-direction:column;min-height:100vh;position:relative;z-index:1}
@@ -884,16 +880,16 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 .modal-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-bg)}
 .modal-input::placeholder{color:var(--text4)}
 .modal-hint{font-size:11px;color:var(--text3);margin-bottom:18px}
-/* Modal de modo de carga (macro / sin macro) — ui/mode-modal.js */
-.mode-modal-box{width:560px}
-.mode-options{display:grid;gap:12px;margin:6px 0 18px}
-.mode-opt{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--surface2);border:1.5px solid var(--border2);border-radius:var(--r);padding:14px 16px;cursor:pointer;font-family:var(--ui);color:var(--text);transition:border-color .15s,box-shadow .15s,background .15s}
-.mode-opt:hover,.mode-opt.is-current{border-color:var(--blue);background:var(--blue-bg)}
-.mode-opt:focus-visible{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-bg)}
-.mode-opt strong{font-size:14px;font-weight:800}
-.mode-opt span{font-size:12px;line-height:1.55;color:var(--text2)}
-.mode-opt .mode-tag{align-self:flex-start;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--amber-dk)}
-.mode-modal-actions{display:flex;justify-content:flex-end}
+/* Modo de carga (oct-2026 — features/source-mode.js): sin macro es el de
+   siempre; el modo macro es una salida secundaria para casos puntuales.
+   En sin macro solo se ve un enlace discreto; en modo macro, un aviso
+   ámbar que no deja olvidar que se está fuera del flujo normal. */
+.mode-note [hidden]{display:none!important}
+.mode-note-link{font-family:var(--ui);font-size:11px;font-weight:600;color:var(--text-2);text-decoration:underline;padding:4px 2px;border-radius:4px}
+.mode-note-link:hover{color:var(--brand-accent)}
+.mode-note-link:focus-visible,.mode-note-macro .btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.mode-note-macro{display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:var(--amber-lt);border:1px solid var(--amber-bd);border-radius:var(--r);padding:6px 6px 6px 12px;font-size:11.5px;color:var(--text)}
+.mode-note-macro strong{color:var(--amber-dk)}
   .auth-error{font-size:11px;color:var(--red);min-height:14px;margin:4px 0 12px}
 .auth-error strong{display:block;font-size:11.5px;font-weight:700;color:var(--red);margin-bottom:2px}
 .auth-error span{display:block;font-size:11px;color:var(--text2);line-height:1.5;font-weight:400}
@@ -1020,7 +1016,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 }
 </style>
 </head>
-<body class="mode-pending">
+<body>
 
 <!-- Dynamic Experience — host ambiental (vacío en Fase 1). Fixed,
      z-index:0, pointer-events:none — nunca intercepta clics ni tapa
@@ -1174,9 +1170,16 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
         <div>
           <div class="eyebrow">Paso 1 de 3</div>
           <div class="screen-title">Preparación del día operativo</div>
-          <div class="screen-sub">Carga las 4 fuentes del día — SmartDispatch valida y cruza todo automáticamente.</div>
+          <div class="screen-sub">Carga las 5 fuentes del día — SmartDispatch valida y cruza todo automáticamente.</div>
         </div>
-        <button class="btn btn-ghost btn-sm" id="btnChangeMode" title="Cambiar entre modo macro y modo sin macro">Modo sin macro · Cambiar</button>
+        <!-- Modo de carga: sin macro siempre; macro solo como excepción (ui.js → applySourceMode). -->
+        <div class="mode-note" id="modeNote">
+          <button type="button" class="mode-note-link" id="btnUseMacro">Usar modo macro (solo casos puntuales)</button>
+          <div class="mode-note-macro" id="modeMacroNote" role="status" hidden>
+            <span><strong>Modo macro</strong> · uso puntual. Sube el Excel que ya pasó por la macro.</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnUseSinMacro">Volver a modo sin macro</button>
+          </div>
+        </div>
       </div>
 
       <!-- Aviso: día operativo ya procesado -->
@@ -1789,28 +1792,6 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
       <button class="btn btn-ghost" id="wmReview">🔍 Revisar advertencias</button>
       <button class="btn btn-amber" id="wmExport">⬇ Exportar de todos modos</button>
     </div>
-  </div>
-</div>
-
-<!-- ── MODAL DE MODO DE CARGA (macro / sin macro) — ver ui/mode-modal.js. Reutiliza
-     .modal-overlay/.modal-box; el único CSS nuevo es .mode-* (arriba). -->
-<div class="modal-overlay hidden" id="modeModalOverlay" role="dialog" aria-modal="true" aria-labelledby="modeModalTitle">
-  <div class="modal-box mode-modal-box">
-    <div class="modal-title" id="modeModalTitle">¿Cómo vas a trabajar?</div>
-    <div class="modal-sub">Elige el modo de carga del Excel de rutas.</div>
-    <div class="mode-options">
-      <button type="button" class="mode-opt" data-mode="macro" aria-pressed="false">
-        <strong>Modo macro</strong>
-        <span>Subes el Excel que ya pasó por la macro (RUTEO NUEVO + CONCENTRADO FACTURAS). Todo funciona como siempre.</span>
-      </button>
-      <button type="button" class="mode-opt" data-mode="sinmacro" aria-pressed="false">
-        <span class="mode-tag">Será el único a futuro</span>
-        <strong>Modo sin macro</strong>
-        <span>Subes solo el <b>Ruteo</b> (ESTATUS RUTAS tal cual) y la app hace el trabajo de las macros. La hora de facturación queda en blanco.</span>
-      </button>
-    </div>
-    <div class="modal-hint" id="modeModalHint">Puedes cambiarlo después desde Preparación.</div>
-    <div class="mode-modal-actions"><button type="button" class="btn btn-ghost" id="modeModalCancel">Cancelar</button></div>
   </div>
 </div>
 

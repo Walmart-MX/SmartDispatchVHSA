@@ -489,7 +489,8 @@ showAuthFull() {
   /**
    * Refleja el modo en la UI: título/subtítulo de la tarjeta Excel (el subtítulo
    * solo si la tarjeta está vacía — si ya cargó, muestra el resumen del archivo)
-   * y el texto del botón de cambio de modo en Preparación.
+   * y el aviso de Preparación: en sin macro, solo el enlace discreto "Usar modo
+   * macro"; en modo macro, el aviso ámbar con "Volver a modo sin macro".
    * @param {string|null} mode
    */
   applySourceMode(mode) {
@@ -498,8 +499,11 @@ showAuthFull() {
     const subEl   = document.getElementById('xlsSub');
     if (titleEl) titleEl.textContent = title;
     if (subEl && !document.getElementById('dropXLS')?.classList.contains('done')) subEl.textContent = sub;
-    const btn = document.getElementById('btnChangeMode');
-    if (btn) btn.textContent = `${mode === MODE_MACRO ? 'Modo macro' : 'Modo sin macro'} \u00b7 Cambiar`;
+    const isMacro = mode === MODE_MACRO;
+    const link = document.getElementById('btnUseMacro');
+    const note = document.getElementById('modeMacroNote');
+    if (link) link.hidden = isMacro;
+    if (note) note.hidden = !isMacro;
   },
 
   /** Agrega una nota adicional (ej. aviso de caché histórico) al sub-texto de una fuente, sin pisar el texto principal. */

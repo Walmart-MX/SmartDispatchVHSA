@@ -105,7 +105,8 @@ def main(screenshot: str | None) -> None:
         page.route("https://fonts.*/**", lambda route: route.abort())  # sin internet en la prueba
         # ?pwa-dev=1: bypass oficial del gate de instalación (core/pwa-install.js); sin él init() no corre.
         open_app(page, f"{base}/index.html?pwa-dev=1")
-        page.locator('#modeModalOverlay .mode-opt[data-mode="sinmacro"]').click()
+        # Sin modal de modo (oct-2026): la app arranca en sin macro sin preguntar.
+        page.locator("#btnUseMacro").wait_for(state="visible")
         page.evaluate(LOAD_DAY)
 
         counter = page.locator("#fixCounter")

@@ -72,8 +72,9 @@ export const State = {
   pdfData: new Map(),
   // xlsData: Array<rawRow> de la hoja RUTEO NUEVO, o null si no se ha cargado.
   xlsData: null,
-  // mode: 'macro' | 'sinmacro' | null (aún no elige) — ver features/source-mode.js.
-  mode: null,
+  // mode: 'sinmacro' (el de siempre) | 'macro' (excepción puntual) — ver features/source-mode.js.
+  // Literal = MODE_SIN_MACRO: no se importa porque constants.js ya importa este archivo.
+  mode: 'sinmacro',
   // xlsSource: filas de RUTEO NUEVO tal como salieron del archivo, ANTES del paso
   // DESCO/FRIALSA (processors/desco.js). triggerMerge() recalcula xlsData desde aquí
   // cada vez, así que cambiar los PDFs nunca parte de un Excel ya colapsado. null si
