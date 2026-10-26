@@ -236,6 +236,31 @@ import { compareExcelPdf } from '../features/source-check.js';
 import { reconcileUnifiedRoutes } from '../processors/unified-routes.js';
 import { Motion } from '../theme-engine/motion.js';
 
+/**
+ * Guarda en el caché de facturas (Supabase) el GLS (LOAD) de cada factura del
+ * Reporte de Facturación, para cubrir las rutas cuya factura salió en el
+ * reporte de OTRO día (oct-2026). Es el ÚNICO que escribe el caché, en los
+ * dos modos: antes lo alimentaba el CONCENTRADO FACTURAS de la macro, que ya
+ * casi no se usa. Misma llave (DC + folio de 6 dígitos), así que lo guardado
+ * antes sigue sirviendo. hora_fact va vacía: el reporte no la trae y el equipo
+ * ya no la usa. No se espera: el cruce del día no depende del caché (ver
+ * dayFact() en processors/merge.js).
+ * @param {Map<string, {load:string}>} invoiceData
+ */
+function feedFactCache(invoiceData) {
+  const facts = new Map();
+  invoiceData.forEach((invoice, factKey) => {
+    if (invoice.load) facts.set(factKey, { gls: invoice.load, horaFact: '' });
+  });
+  if (!facts.size) return;
+  State.cacheUpdating = true;
+  UI.renderCacheHistory();
+  FactCache.persist(facts).finally(() => {
+    State.cacheUpdating = false;
+    UI.renderCacheHistory();
+  });
+}
+
 export const Events = {
 
   setupDrop(zoneId, inputId, handler) {
@@ -482,15 +507,9 @@ export const Events = {
       State.xlsSource = rows;   // antes del paso DESCO — ver triggerMerge()
       State.xlsData   = rows;
       State.xlsLabel  = `${rows.length} rutas · ${factSheetLabel}`;
-      if (factData) {
-        State.factData = factData;
-        State.cacheUpdating = true;
-        UI.renderCacheHistory();
-        FactCache.persist(factData).finally(() => {
-          State.cacheUpdating = false;
-          UI.renderCacheHistory();
-        });
-      }
+      // El concentrado solo cruza las facturas de HOY; ya no escribe el
+      // caché (lo alimenta el Reporte de Facturación — ver feedFactCache).
+      if (factData) State.factData = factData;
 
       UI.setSourceStatus('xls', true, '\u2713 Completo', State.xlsLabel);
 
@@ -585,6 +604,7 @@ export const Events = {
       const raw = await file.text();
       const { invoiceData, dc } = processInvoiceReport(raw);
       State.invoiceData = invoiceData;
+      feedFactCache(invoiceData);
 
       UI.setSourceStatus('montos', true, 'Completo', `${invoiceData.size} facturas · DC ${dc}`);
 

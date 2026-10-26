@@ -1,14 +1,18 @@
 /**
  * features/fact-cache.js
- * FACT CACHE — persistent multi-day concentrado.
+ * FACT CACHE — caché de facturas de varios días (GLS por factura).
  *
  * CAMBIO Camino B / Fase 2: migrado de localStorage a Supabase
  * (tablas `fact_cache` y `fact_cache_log`) — compartido entre todos
  * los usuarios/equipos, igual que el catálogo de operadores en Fase 1.
  *
  * Estrategia (sin cambios respecto a Camino A):
- * - En cada carga de Excel, los nuevos datos de factura se fusionan
- *   (upsert) con el caché existente.
+ * - En cada carga del Reporte de Facturación, el GLS (LOAD) de cada
+ *   factura se fusiona (upsert) con el caché existente — ver
+ *   events.js → feedFactCache(). CAMBIO (oct-2026): antes lo alimentaba
+ *   el CONCENTRADO FACTURAS del Excel de la macro; ahora el reporte es
+ *   el único que escribe, en los dos modos. Misma llave (DC + folio de
+ *   6 dígitos). hora_fact llega vacía: el reporte no la trae.
  * - Clave: número de factura (invoice). TTL: 7 días — entradas más
  *   viejas se descartan al cargar (filtro en el SELECT, no borrado
  *   físico — ver comentario en el SQL de la Fase 2).
@@ -18,7 +22,8 @@
  * INTERFAZ PÚBLICA — qué cambió y qué no:
  *   load(), persist(), clear(), clearLog(), loadLog() → pasan a ser
  *     async (ahora hacen red). Los únicos callers son core/app.js
- *     (bootstrap, ya es async) y events.js (handleXLS, ya es async).
+ *     (bootstrap, ya es async) y events.js (feedFactCache, al cargar el
+ *     Reporte de Facturación).
  *   lookup(), stats(), dateSummary(), entriesForDate(), getLog() →
  *     SIGUEN SÍNCRONOS. Operan sobre State.factCache / State.factCacheLog
  *     ya cargados en memoria — exactamente el mismo contrato que tenían
@@ -26,8 +31,9 @@
  *
  * DECISIÓN DE RENDIMIENTO: persist() se llama en events.js sin esperar
  * su resultado antes de correr el merge (fire-and-forget + .finally()
- * para refrescar el panel de diagnóstico). runMerge() usa State.factData
- * (el Excel recién leído) como fuente primaria — el caché remoto solo
+ * para refrescar el panel de diagnóstico). runMerge() usa la fuente del
+ * día (reporte o concentrado, ver dayFact() en merge.js) como primaria —
+ * el caché remoto solo
  * importa como fallback de OTROS días, que ya está cargado en memoria
  * desde el arranque de la app. Por eso el merge no necesita esperar a
  * que termine de escribirse en Supabase.

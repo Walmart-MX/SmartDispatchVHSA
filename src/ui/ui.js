@@ -2001,7 +2001,7 @@ showAuthFull() {
     }
     tbody.innerHTML = slice.map(row => {
       const cacheIndicator = row._factSource === 'cache'
-        ? ` title="Datos de factura del ${row._factCacheDate||'día anterior'} (concentrado histórico)"`
+        ? ` title="Datos de factura del ${row._factCacheDate||'día anterior'} (caché de facturas)"`
         : '';
       return '<tr' + cacheIndicator + '>' + PREVIEW_COLS.map(c => {
         let val = getMapped(row, c);
@@ -2009,7 +2009,7 @@ showAuthFull() {
         if (!row._matched && COLS_PDF.has(c)) return '<td><span class="no-data">—</span></td>';
         const cls = c==='RUTA' ? 'c-key' : COLS_PDF.has(c) ? 'c-pdf' : COLS_DESP.has(c) ? 'c-desp' : COLS_FILL.has(c) ? 'c-fill' : '';
         const isCacheField = row._factSource === 'cache' && (c === 'GLS DE EMB.' || c === 'HORA DE FACTURACION');
-        const extraStyle   = isCacheField ? ` style="color:var(--amber-dk);opacity:.8" title="Fuente: concentrado histórico ${escH(row._factCacheDate||'')}"` : '';
+        const extraStyle   = isCacheField ? ` style="color:var(--amber-dk);opacity:.8" title="Fuente: caché de facturas ${escH(row._factCacheDate||'')}"` : '';
         return `<td><span class="${cls}"${extraStyle}>${escH(String(val))}</span></td>`;
       }).join('') + '</tr>';
     }).join('');

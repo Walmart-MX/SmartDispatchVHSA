@@ -122,9 +122,11 @@
  *        fecha/hora de nr ya estén resueltos (ver nota de cabecera en
  *        core/time-engine.js)
  *
- * Estrategia de match de factura:
- *   1. State.factData (concentrado del Excel recién cargado)
- *   2. FactCache.lookup() como fallback (concentrado de días anteriores)
+ * Estrategia de match de factura (GLS):
+ *   1. Fuente del día según el modo — ver dayFact(): Reporte de Facturación
+ *      (sin macro) o CONCENTRADO FACTURAS (macro)
+ *   2. FactCache.lookup() como fallback (facturas de días anteriores; el
+ *      caché se alimenta del Reporte de Facturación desde oct-2026)
  *
  * CAMBIO (Centro de Mantenimiento — Fase 2, jul-2026):
  *   Los "misses" de enrichRow() (r._enrichMisses) ya no se descartan al
@@ -178,6 +180,22 @@ import { INCIDENT_TYPES } from '../features/incidents/incident-types.js';
 
 /** Nombres de día en español para la columna DIA — derivados de FECHA. @private */
 const DIA_NAMES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+
+/**
+ * Datos de factura DEL DÍA (GLS y hora) según el modo:
+ *   - sin macro: el `load` del Reporte de Facturación es el GLS (verificado:
+ *     coincide al 100% con el LOAD # del concentrado, 253/253). HORA DE
+ *     FACTURACION en blanco por decisión del equipo (dato redundante).
+ *   - macro: el CONCENTRADO FACTURAS del Excel, como siempre.
+ * null = la factura no está en la fuente del día; ahí recién entra el caché
+ * de otros días. Por eso el caché se puede alimentar con las facturas de HOY
+ * (events.js → feedFactCache) sin que las filas se marquen como históricas.
+ * @private
+ */
+function dayFact(factKey, invoiceRow) {
+  if (State.mode === MODE_SIN_MACRO) return invoiceRow?.load ? { gls: invoiceRow.load, horaFact: '' } : null;
+  return State.factData.get(factKey) || null;
+}
 
 /**
  * Ejecuta el merge completo. No hace nada si falta el Excel o no hay
@@ -264,7 +282,12 @@ export function runMerge() {
     }
 
     const factKey = pdfRow ? String(pdfRow.factura || '').trim() : '';
-    let   factRow = factKey ? (State.factData.get(factKey) || null) : null;
+    // 5ª fuente (OBLIGATORIA): Reporte de Facturación mainframe — ver
+    // processors/invoice-report.js. Events.checkSources() ya garantizó que
+    // no esté vacío; aun así una factura PUNTUAL puede faltar (ej. typo de
+    // folio): esa fila queda sin monto/GLS sin bloquear el resto del merge.
+    const invoiceRow = factKey ? (State.invoiceData.get(factKey) || null) : null;
+    let   factRow = factKey ? dayFact(factKey, invoiceRow) : null;
     let   factFromCache = false;
     if (!factRow && factKey) {
       const cached = FactCache.lookup(factKey);
@@ -338,23 +361,7 @@ export function runMerge() {
       nr['_GLS'] = ''; nr['_HORA_FACT'] = ''; nr['_factSource'] = ''; nr['_factCacheDate'] = '';
     }
 
-    // —— 5ª fuente (OBLIGATORIA): Reporte de Facturación mainframe ——
-    // Ver processors/invoice-report.js. Mismo factKey que factData (arriba),
-    // pero mapa independiente. Events.checkSources() ya garantizó que
-    // State.invoiceData no esté vacío antes de que runMerge() se ejecute
-    // (ver events.js — triggerMerge() corta en seco si falta); aun así,
-    // una factura PUNTUAL puede no aparecer en el reporte (ej. typo de
-    // folio) — en ese caso el monto de ESA fila queda vacío sin bloquear
-    // el resto del merge, mismo criterio que GLS/Hora Facturación arriba.
-    const invoiceRow = factKey ? (State.invoiceData.get(factKey) || null) : null;
     nr['_MONTO_FACTURA'] = invoiceRow ? invoiceRow.monto : '';
-
-    // MODO SIN MACRO (oct-2026): no hay concentrado, así que el GLS sale del
-    // `load` del Reporte de Facturación — verificado: coincide al 100% con el
-    // LOAD # del concentrado (253/253 facturas). HORA DE FACTURACION queda en
-    // blanco por decisión del equipo (dato redundante, ya pedida su baja). En
-    // modo macro este bloque no corre: todo sigue saliendo del concentrado.
-    if (State.mode === MODE_SIN_MACRO && invoiceRow?.load) nr['_GLS'] = invoiceRow.load;
 
     if (despRow) { nr['_HR_DESP'] = despRow.hrDesp; nr['_CASETA'] = despRow.caseta; nr['_WTMS'] = despRow.wtms; nr['_ID_IDA'] = despRow.idIda; }
     else         { nr['_HR_DESP'] = ''; nr['_CASETA'] = ''; nr['_WTMS'] = ''; nr['_ID_IDA'] = ''; }
