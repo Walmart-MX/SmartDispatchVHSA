@@ -521,6 +521,29 @@ function _isValidFactura(s) {
  */
 const IGNORED_ALT_ROUTE_DESTINOS = new Set(['29999138', '29999227', '29999230']);
 
+/** Tachadura a mano (ver _struckMarchamos): variación vertical máx. del trazo (pt) y fracción mín. del ancho cruzado. */
+const STRIKE_MAX_RISE  = 6;
+const STRIKE_MIN_COVER = 0.6;
+
+/**
+ * Ruta(s) del nombre de archivo — FIX (nov-2026, día 26-11): los nombres
+ * se escriben a mano y a veces traen texto extra ("6218 IDA.pdf",
+ * "6220  IDA.pdf" con doble espacio, "6218 (1).pdf" de una descarga
+ * repetida). Antes el nombre completo era la ruta → "6218 IDA" nunca
+ * coincidía con la ruta 6218 del Excel (falso "solo en PDF"). Se toma el
+ * identificador numérico inicial: "6218", "1205-1206" (unificada) o
+ * "3215-1" (dividida); si el nombre no empieza con número se conserva
+ * tal cual (sin el prefijo "123_" de descarga). Única regla — la usan
+ * parsePDF() y processors/pdf-stride.js.
+ * @param {string} filename
+ * @returns {string}
+ */
+export function rutaFromFilename(filename) {
+  const base = String(filename || '').replace(/\.pdf$/i, '').replace(/^\d+_/, '').trim();
+  const m = base.match(/^\d+(?:-\d+)?/);
+  return m ? m[0] : base;
+}
+
 /**
  * Zona de "encabezado administrativo" — NUEVO (sep-2026, ver nota de
  * cabecera "FIX (sep-2026) — corrección de marchamos vía anotación de
@@ -642,7 +665,8 @@ function _buildCitaVariantMatcher(p) {
   const sep = sepMap[p.date_sep] || '/';
   const order = { DMY: ['D','M','Y'], MDY: ['M','D','Y'], YMD: ['Y','M','D'] }[p.date_order] || ['D','M','Y'];
   const parts = order.map(k => k === 'Y' ? year : digit);
-  const dateRe = new RegExp(`(${parts[0]})${sep}(${parts[1]})${sep}(${parts[2]})`);
+  // Sin dígitos pegados (nov-2026): sin esto, año a 2 dígitos leía "26/11/206" (typo) como 26/11/2020.
+  const dateRe = new RegExp(`(?<!\\d)(${parts[0]})${sep}(${parts[1]})${sep}(${parts[2]})(?!\\d)`);
   const timeSepMap = { ':': '[:.;]', '.': '\\.', h: '[hH]' };
   const timeRe = p.has_time ? new RegExp(`(\\d{1,2})${timeSepMap[p.time_sep] || '[:.;]'}\\s*(\\d{2})(?![\\/\\-\\d])`) : null;
   return { dateRe, timeRe, order, yearDigits: p.year_digits === 2 ? 2 : 4 };
@@ -701,7 +725,7 @@ function _matchCitaVariant(text, matcher) {
 export async function pdfExtract(file, citaPatterns = []) {
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-  const lines = [], annots = [], citaMisses = [], marchamoAnnots = [];
+  const lines = [], annots = [], citaMisses = [], marchamoAnnots = [], struckMarchamos = [];
 
   for (let p = 1; p <= pdf.numPages; p++) {
     const page  = await pdf.getPage(p);
@@ -725,6 +749,7 @@ export async function pdfExtract(file, citaPatterns = []) {
     });
 
     const rawAnnots = await page.getAnnotations();
+    struckMarchamos.push(..._struckMarchamos(tc.items, rawAnnots));
     for (const a of rawAnnots) {
       if (a.subtype !== 'FreeText') continue;
       const allText   = annotationText(a);
@@ -814,7 +839,49 @@ export async function pdfExtract(file, citaPatterns = []) {
       annots.push({ pageNum: p, y_td: pageH - a.rect[3], cita: cita.trim() });
     }
   }
-  return { lines, annots, citaMisses, marchamoAnnots };
+  return { lines, annots, citaMisses, marchamoAnnots, struckMarchamos };
+}
+
+/**
+ * Marchamos impresos TACHADOS a mano — FIX (nov-2026, día 26-11). Cuando
+ * un sello se cambia, el equipo tacha el marchamo impreso con la pluma de
+ * Edge (anotación Ink) y escribe el nuevo encima (FreeText). Antes solo se
+ * leía el FreeText y el tachado se conservaba → el mismo sello quedaba en
+ * dos rutas (dup_march CRÍTICA falsa: 6213/4914 vs 6210, 6102/4016 vs 6101).
+ *
+ * Tachadura = trazo casi horizontal (sube/baja ≤ STRIKE_MAX_RISE pt) que
+ * cruza ≥ STRIKE_MIN_COVER del ancho del número a la altura del renglón.
+ * Un círculo, una firma o un punto suelto no cumplen — medido contra los
+ * trazos reales de 6101/6102/6213 (variación vertical 0–5 pt).
+ * @private
+ * @param {Array} items — tc.items de la página (pdf.js, coordenadas PDF)
+ * @param {Array} rawAnnots — page.getAnnotations()
+ * @returns {string[]} valores de marchamo tachados en la página
+ */
+function _struckMarchamos(items, rawAnnots) {
+  const strokes = rawAnnots
+    .filter(a => a.subtype === 'Ink')
+    .flatMap(a => a.inkLists || [])
+    .filter(points => points.length > 2)          // un punto suelto no tacha nada
+    .map(points => {
+      const xs = points.map(p => p.x), ys = points.map(p => p.y);
+      return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    })
+    .filter(s => s.y1 - s.y0 <= STRIKE_MAX_RISE);
+  if (!strokes.length) return [];
+
+  return items
+    .filter(item => _isValidMarchamo(item.str))
+    .filter(item => {
+      const x0 = item.transform[4], x1 = x0 + item.width;
+      const y0 = item.transform[5], h = item.height || Math.abs(item.transform[3]);
+      return strokes.some(s => {
+        const midY  = (s.y0 + s.y1) / 2;
+        const cover = Math.min(s.x1, x1) - Math.max(s.x0, x0);
+        return midY >= y0 - h / 4 && midY <= y0 + h && cover >= STRIKE_MIN_COVER * (x1 - x0);
+      });
+    })
+    .map(item => item.str.trim());
 }
 
 /**
@@ -1128,8 +1195,8 @@ function _groupBlockByDestino(blockRows) {
  *   nuevo expuesto en el objeto de retorno (el origen del valor no se
  *   distingue hacia afuera de este módulo).
  */
-export function parsePDF({ lines, annots, citaMisses, marchamoAnnots }, filename) {
- const baseName     = filename.replace(/\.pdf$/i, '').replace(/^\d+_/, '');
+export function parsePDF({ lines, annots, citaMisses, marchamoAnnots, struckMarchamos = [] }, filename) {
+const baseName     = rutaFromFilename(filename);
 const unifiedMatch = baseName.match(/^(\d+)-(\d+)$/);
 
 // AJUSTE (ago-2026 — rutas divididas, "3215-1" no es ruta unificada):
@@ -1191,7 +1258,11 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
   // Es la única señal física confiable de a qué remolque (= ruta)
   // pertenece cada fila — ver _splitUnifiedBlocksByTrailer(). Grupos con
   // nombre para que agregar campos no vuelva a correr índices numéricos.
-  const ROW_RE  = /^CeDis\s+(?:TIENDA|HUB)\s+(?<placa>\S+)\s+\d+\s+(?<factura>\d{10})\s+(?<tarimas>\d+)\s+\d+\s+\d+\s+\d+\s+[\d.]+(?:\s+(?<marchamo>\S+))?$/;
+  // FIX (nov-2026): se captura también el TIPO de destino (`tipo`:
+  // TIENDA|HUB) — es la evidencia física de que la ruta descarga en un
+  // HUB (DESCO/FRIALSA), aunque la marca a mano del RUTEO falte o esté en
+  // otra fila. Se expone como `esHub` en cada entrega (ver processors/desco.js).
+  const ROW_RE  = /^CeDis\s+(?<tipo>TIENDA|HUB)\s+(?<placa>\S+)\s+\d+\s+(?<factura>\d{10})\s+(?<tarimas>\d+)\s+\d+\s+\d+\s+\d+\s+[\d.]+(?:\s+(?<marchamo>\S+))?$/;
   // CONT_RE — línea de continuación que trae el destino real (grupo 1).
   // FIX (sep-2026, ver nota de cabecera "segunda factura embebida"):
   // se agrega un grupo opcional intermedio para una SEGUNDA factura de
@@ -1226,6 +1297,7 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
   // comparación de proximidad. destPositions (arriba) sigue siendo el
   // ancla correcta para las citas — no se toca.
   const tableRowPositions = [];
+  const hubDestinos = new Set();   // destinos impresos como "CeDis HUB" (ver ROW_RE)
   const textLines = lines.map(l => l.text);
   let i = 0;
   while (i < textLines.length) {
@@ -1237,7 +1309,7 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
       // específico contra el Excel sin ganar nada a cambio. Solo se
       // registra el detalle crudo en facturaIssues para diagnóstico
       // (ver features/validation/sve.js, regla 'bad_fact').
-      const { placa, factura: facturaRaw, tarimas, marchamo } = rm.groups;
+      const { tipo, placa, factura: facturaRaw, tarimas, marchamo } = rm.groups;
       const factura = facturaRaw;
       const facturaIssues = [];
       if (!_isValidFactura(facturaRaw)) facturaIssues.push({ raw: facturaRaw });
@@ -1268,6 +1340,7 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
         const cm = textLines[i].match(CONT_RE);
         if (cm) {
           destino = cm[1];
+          if (tipo === 'HUB') hubDestinos.add(destino);
           // CORREGIDO (sep-2026): ancla a headerLine (renglón de
           // encabezado), NO a lines[i] (línea de continuación) — ver
           // nota de cabecera "FIX (sep-2026) — ancla de ENCABEZADO...".
@@ -1380,6 +1453,17 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
     for (const r of deduped) {
       result.push({ ruta: rutas[0], operador, destino: r.destino, factura: r.factura, tarimas: r.tarimas, marchamos: r.marchamos, marchamoIssues: r.marchamoIssues || [], facturaIssues: r.facturaIssues || [], cita: '', hrDespacho });
     }
+  }
+
+  for (const r of result) r.esHub = hubDestinos.has(r.destino);
+
+  // FIX (nov-2026) — marchamo impreso TACHADO a mano (ver _struckMarchamos):
+  // queda como hueco '' EN SU POSICIÓN, así el FreeText con el sello nuevo
+  // (fusión de abajo, que llena huecos primero) cae en el mismo lugar. Antes
+  // de la fusión a propósito; la anotación sigue sin reemplazar nada válido.
+  if (struckMarchamos.length) {
+    const struck = new Set(struckMarchamos);
+    for (const r of result) r.marchamos = r.marchamos.map(m => (struck.has(m) ? '' : m));
   }
 
   if (annots.length && destPositions.length) {

@@ -72,7 +72,8 @@ export function buildCitaMatchers(pattern) {
   const order = _ORDER_SLOTS[pattern.date_order] || _ORDER_SLOTS.DMY;
   const parts = order.map(slot => (slot === 'Y' ? year : digit));
 
-  const dateRe = new RegExp(`(${parts[0]})${sep}(${parts[1]})${sep}(${parts[2]})`);
+  // Sin dígitos pegados (nov-2026): sin esto, año a 2 dígitos leía "26/11/206" (typo) como 26/11/2020.
+  const dateRe = new RegExp(`(?<!\\d)(${parts[0]})${sep}(${parts[1]})${sep}(${parts[2]})(?!\\d)`);
   const timeRe = pattern.has_time
     ? new RegExp(`(\\d{1,2})${_TIME_SEP_RE[pattern.time_sep] || _TIME_SEP_RE[':']}\\s*(\\d{2})(?![\\/\\-\\d])`)
     : null;

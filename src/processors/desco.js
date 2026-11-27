@@ -9,8 +9,9 @@
  *
  * REGLA (validada contra 9 rutas reales — 7 DESCO + 2 FRIALSA — de un
  * RUTEO ya corregido a mano; ver docs/MACROS_REEMPLAZADAS.md):
- *   Para una ruta marcada como HUB (`_HUB_MARCA`, la pone
- *   ruteo-status.js) cuyo PDF ya está cargado:
+ *   Para una ruta HUB cuyo PDF ya está cargado — HUB = trae la marca
+ *   (`_HUB_MARCA`, la pone ruteo-status.js) O su PDF imprime un destino
+ *   "CeDis HUB" (`esHub`, pdf.js) que el Excel no trae:
  *     1. Filas de Excel cuyo DETTE SÍ está en el PDF → se quedan.
  *     2. La PRIMERA fila de Excel que no está en el PDF toma el DETTE
  *        del HUB del PDF (destino del PDF que el Excel no trae),
@@ -21,7 +22,15 @@
  *        total de cajas de la ruta se conserva). Si hubiera más de un HUB,
  *        las descartadas se suman al primero; los demás conservan las suyas.
  *     4. ENT1 se renumera (ENT1, 2, 3…, última con "U").
- *   Sin PDF de la ruta, o sin marca, o sin diferencias → no hace nada.
+ *   Sin PDF de la ruta, o sin marca ni HUB en el PDF, o sin diferencias
+ *   → no hace nada.
+ *
+ * HUB DESDE EL PDF (nov-2026, día 26-11): la marca del RUTEO es una nota
+ * escrita a mano y su lugar cambia — ese día "DESCO TUXTLA" venía en la
+ * columna DETTE de una fila ARRIBA del encabezado de 6207 y de 6210, así
+ * que quedaba en la ruta anterior y 6207/6210 no se ajustaban (falso
+ * "solo en PDF · 6154001"). El PDF sí dice sin ambigüedad "CeDis HUB".
+ * Es ADITIVO: las rutas con marca se comportan exactamente igual que antes.
  *
  * El PDF es la verdad física (qué se cargó y a dónde va), por eso guía
  * la regla — no hay tabla plaza→HUB que mantener.
@@ -47,15 +56,19 @@ const str = v => String(v ?? '').trim();
 const asDetteType = d => (/^\d+$/.test(d) ? Number(d) : d);
 const cajas = r => Number(r.CAJAS) || 0;
 
-/** Destinos del PDF por ruta, en orden de aparición: Map<ruta, string[]>. @private */
+/**
+ * Destinos del PDF por ruta, en orden de aparición, y cuáles son HUB:
+ * Map<ruta, {destinos: string[], hubs: Set<string>}>. @private
+ */
 function pdfDestinosByRuta(pdfData) {
   const byRuta = new Map();
   for (const r of new Set(pdfData.values())) {
     const ruta = str(r.ruta), dest = str(r.destino);
     if (!ruta || !dest) continue;
-    if (!byRuta.has(ruta)) byRuta.set(ruta, []);
-    const list = byRuta.get(ruta);
-    if (!list.includes(dest)) list.push(dest);
+    if (!byRuta.has(ruta)) byRuta.set(ruta, { destinos: [], hubs: new Set() });
+    const entry = byRuta.get(ruta);
+    if (!entry.destinos.includes(dest)) entry.destinos.push(dest);
+    if (r.esHub) entry.hubs.add(dest);
   }
   return byRuta;
 }
@@ -88,21 +101,21 @@ function groupByRuta(rows) {
 export function applyDesco(xlsRows, pdfData) {
   const none = { rows: xlsRows, adjusted: [] };
   if (!xlsRows?.length || !pdfData?.size) return none;
-  if (!xlsRows.some(r => r._HUB_MARCA)) return none;
 
   const pdfDest = pdfDestinosByRuta(pdfData);
   const result = [];
   const adjusted = [];
 
   for (const [ruta, group] of groupByRuta(xlsRows)) {
-    const pdfList = pdfDest.get(ruta);
-    if (!group.some(r => r._HUB_MARCA) || !pdfList) { result.push(...group); continue; }
+    const pdf = pdfDest.get(ruta);
+    if (!pdf) { result.push(...group); continue; }
 
-    const pdfSet   = new Set(pdfList);
+    const pdfSet   = new Set(pdf.destinos);
     const xlsSet   = new Set(group.map(r => str(r[COL_DETTE_E])));
-    const hubs     = pdfList.filter(d => !xlsSet.has(d));            // destinos del PDF que el Excel no trae
+    const hubs     = pdf.destinos.filter(d => !xlsSet.has(d));        // destinos del PDF que el Excel no trae
+    const esHub    = group.some(r => r._HUB_MARCA) || hubs.some(d => pdf.hubs.has(d));
     const sobran   = group.filter(r => !pdfSet.has(str(r[COL_DETTE_E])));
-    if (!hubs.length || !sobran.length) { result.push(...group); continue; }
+    if (!esHub || !hubs.length || !sobran.length) { result.push(...group); continue; }
 
     const replaced   = new Map(sobran.slice(0, hubs.length).map((r, k) => [r, hubs[k]]));
     const descartadas = sobran.slice(hubs.length);
@@ -141,7 +154,7 @@ export function dropSinPdf(xlsRows, pdfData) {
   const result = [];
   const quitadas = [];
   for (const [ruta, group] of groupByRuta(xlsRows)) {
-    const pdfSet = new Set(pdfDest.get(ruta) || []);
+    const pdfSet = new Set(pdfDest.get(ruta)?.destinos || []);
     const kept = pdfSet.size ? group.filter(r => pdfSet.has(str(r[COL_DETTE_E]))) : group;
     // Nunca vacía una ruta completa: si NADA coincide, el problema es de
     // lectura del PDF / ruta mal asignada — que lo vea el SVE, no se borra.

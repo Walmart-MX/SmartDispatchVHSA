@@ -91,7 +91,8 @@ import {
   _isValidMarchamo,
   _extractMarchamoAnnotation,
   _mergeAnnotationMarchamos,
-  annotationText
+  annotationText,
+  rutaFromFilename
 } from './pdf.js';
 
 /** Zona de encabezado administrativo de Stride — solo página 1, en
@@ -305,7 +306,7 @@ function _nearestAnchor(y_td, anchors) {
  * @returns {{rows: Array<object>, unrecognizedAnnotations: Array<{pageNum:number,text:string}>}}
  */
 export function parsePDFStride({ pages }, filename) {
-  const ruta = filename.replace(/\.pdf$/i, '').replace(/^\d+_/, '');
+  const ruta = rutaFromFilename(filename);
   const unrecognizedAnnotations = [];
 
   const stopPages = [];
