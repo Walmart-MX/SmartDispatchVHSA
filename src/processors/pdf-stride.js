@@ -92,6 +92,7 @@ import {
   _extractMarchamoAnnotation,
   _mergeAnnotationMarchamos,
   annotationText,
+  matchCitaDate,
   rutaFromFilename
 } from './pdf.js';
 
@@ -182,10 +183,9 @@ export async function pdfExtractStride(file) {
       // Regla 2: zona de encabezado de página 1 — ni cita ni marchamo.
       if (_inStrideHeaderZone(p, y_td)) continue;
 
-      const dateMatch = allText.match(/(\d{2}[\/\-]\d{2}[\/\-]\d{4})/);
+      const fecha     = matchCitaDate(allText);
       const timeMatch = allText.match(/(\d{1,2})[:.;]\s*(\d{2})(?![\/\-\d])/);
-      if (dateMatch) {
-        const fecha = dateMatch[1].replace(/-/g, '/');
+      if (fecha) {
         // A diferencia de WTMS, NO se aplica el ajuste de "+1 minuto"
         // (ese compensaba un desfase propio del sello de fax de WTMS,
         // sin confirmar que aplique aquí) — se conserva la hora tal

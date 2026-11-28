@@ -698,6 +698,29 @@ export function annotationText(annotation) {
   return String(typed || drawn || annotation.alternativeText || '').replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Fecha de cita del formato estándar — dd/mm/aaaa (o con '-') y, desde
+ * nov-2026, también dd/mm/aa. SARA captura SIEMPRE con año de 2 dígitos
+ * ("CITA:28/11/26 9:10"): días 26-11 y 27-11, 31 de 35 citas perdidas
+ * porque ese formato dependía de una variante en Supabase que nunca se
+ * dio de alta. Al ser un formato recurrente del equipo, se reconoce de
+ * fábrica; las variantes del Centro de Mantenimiento siguen como
+ * respaldo para formatos raros.
+ *
+ * El año de 4 dígitos se lee igual que siempre. El de 2 no admite un
+ * dígito pegado: el typo "26/11/206" NO se lee como año 2020 (cae a
+ * "cita no reconocida", que es lo honesto).
+ * Exportada para que pdf-stride.js no duplique el regex.
+ * @param {string} text — texto de la anotación
+ * @returns {string|null} "dd/mm/aaaa" normalizada, o null
+ */
+export function matchCitaDate(text) {
+  const m = String(text || '').match(/(\d{2})[\/\-](\d{2})[\/\-](\d{4}|\d{2}(?!\d))/);
+  if (!m) return null;
+  const year = m[3].length === 2 ? '20' + m[3] : m[3];
+  return `${m[1]}/${m[2]}/${year}`;
+}
+
 /** Prueba `text` contra un matcher ya compilado por _buildCitaVariantMatcher(). @private */
 function _matchCitaVariant(text, matcher) {
   const m = text.match(matcher.dateRe);
@@ -753,9 +776,9 @@ export async function pdfExtract(file, citaPatterns = []) {
     for (const a of rawAnnots) {
       if (a.subtype !== 'FreeText') continue;
       const allText   = annotationText(a);
-      const dateMatch = allText.match(/(\d{2}[\/\-]\d{2}[\/\-]\d{4})/);
+      const fechaStd  = matchCitaDate(allText);
       const timeMatch = allText.match(/(\d{1,2})[:.;]\s*(\d{2})(?![\/\-\d])/);
-      if (!dateMatch) {
+      if (!fechaStd) {
         const y_td = pageH - a.rect[3];
 
         // NUEVO (sep-2026 — exclusión de zona de encabezado): ver nota
@@ -826,15 +849,14 @@ export async function pdfExtract(file, citaPatterns = []) {
         }
         continue;
       }
-      const fecha = dateMatch[1].replace(/-/g, '/');
-      let cita = fecha;
+      let cita = fechaStd;
       if (timeMatch) {
         let h = parseInt(timeMatch[1], 10);
         let m = parseInt(timeMatch[2], 10);
         m += 1;
         if (m >= 60) { m = 0; h += 1; }
         if (h >= 24) h = 0;
-        cita = fecha + ' ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+        cita = fechaStd + ' ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
       }
       annots.push({ pageNum: p, y_td: pageH - a.rect[3], cita: cita.trim() });
     }
