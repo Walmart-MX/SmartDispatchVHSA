@@ -225,7 +225,8 @@ body:not(.app-authed) .shell{display:none!important}
 .card-pad{padding:20px}
 
 /* ══════════════════ PREPARACIÓN ══════════════════ */
-.prep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-bottom:20px}
+/* (nov-2026) Máx. 3 columnas: la tarjeta de PDFs va a todo lo ancho y quedan 3 chicas abajo. */
+.prep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(230px,calc((100% - 28px) / 3)),1fr));gap:14px;margin-bottom:20px}
 .up-card{
   border:1.5px dashed var(--border-2);border-radius:var(--r-lg);padding:22px 18px;text-align:center;
   background:var(--surface);transition:all .2s;position:relative;overflow:hidden;
@@ -242,11 +243,29 @@ body:not(.app-authed) .shell{display:none!important}
   padding:3px 10px;border-radius:100px;background:var(--surface-3);color:var(--text-3);transition:color .2s;
 }
 .up-card.done .up-status{background:var(--green);color:#fff}
-.up-folder-pick{
-  position:relative;z-index:2;display:inline-block;margin-top:8px;
-  font-size:9.5px;font-weight:600;color:var(--text-3);text-decoration:underline;cursor:pointer;
+/* PDFs — CARPETA PRIMERO (nov-2026): tarjeta protagonista a todo lo ancho;
+   la carpeta del día es la acción principal, archivos sueltos la secundaria. */
+.up-card-hero{
+  grid-column:1 / -1;display:flex;align-items:center;gap:22px;text-align:left;
+  padding:24px 28px;border-width:2px;border-color:var(--brand-accent);
+  background:linear-gradient(120deg,var(--amber-soft),var(--surface) 60%);
 }
-.up-folder-pick:hover{color:var(--brand-accent)}
+.up-card-hero:hover{transform:none}
+.up-card-hero .up-ico{width:64px;height:64px;font-size:30px;margin:0;border-radius:16px;flex-shrink:0;background:var(--surface)}
+.up-card-hero .up-title{font-size:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.up-card-hero .up-sub{font-size:12px;color:var(--text-2);margin-bottom:14px}
+.up-hero-body{flex:1;min-width:0}
+.up-hero-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.up-hero-actions .btn{font-size:14px;padding:11px 22px}
+.up-reco{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:100px;background:var(--brand-accent);color:var(--navy,#1a1530)}
+.up-files-pick{
+  background:none;border:0;padding:4px 2px;font:inherit;font-size:12px;font-weight:600;
+  color:var(--text-2);text-decoration:underline;cursor:pointer;
+}
+.up-files-pick:hover{color:var(--text)}
+.up-card-hero button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.up-card-hero.done{border-color:var(--green);background:linear-gradient(120deg,var(--green-soft),var(--surface) 60%)}
+.up-card-hero.done .up-ico{background:var(--green)}
 
 /* ── Feedback de arrastre (drag & drop) — NUEVO jul-2026 ──
    Events.setupDrop() ya alternaba la clase .drag en dragover/dragleave/
@@ -338,20 +357,39 @@ body:not(.app-authed) .shell{display:none!important}
 /* ── VALIDACIÓN DE FUENTES — Excel vs PDF (NUEVO, ago-2026) ──
    Ver features/source-check.js (cálculo) y ui.js → renderSourceCheck()
    (pintado). Reutiliza .card/.status-pill/.btn-ghost ya existentes —
-   solo estas reglas son nuevas. Oculta por defecto (display:none en el
-   HTML) hasta que haya algo que comparar. */
-.sc-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
-.sc-hdr-title{font-weight:700;font-size:13px;display:flex;align-items:center;gap:8px}
-.sc-counts{display:flex;gap:26px;margin-bottom:12px;flex-wrap:wrap}
-.sc-count{text-align:center}
-.sc-count strong{display:block;font-family:var(--disp);font-weight:800;font-size:22px;line-height:1}
-.sc-count span{font-size:9.5px;color:var(--text-3);text-transform:uppercase;letter-spacing:.06em}
-.sc-summary{font-size:12px;color:var(--text-2);margin-bottom:10px}
-.sc-detail{margin-top:12px;border-top:1px solid var(--border);padding-top:12px}
-.sc-detail-group{margin-bottom:12px}
-.sc-detail-group:last-child{margin-bottom:0}
-.sc-detail-group-title{font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin-bottom:6px}
-.sc-detail-list{font-family:var(--mono);font-size:11px;color:var(--text-2);line-height:1.9}
+   CAMBIO (nov-2026): banner de estado a todo color — .sc-ok (verde,
+   fuentes conciliadas) / .sc-warn (rojo, hay diferencias). El color
+   nunca va solo: icono + título en texto dicen lo mismo (WCAG 1.4.1). */
+.sc-banner{
+  border-radius:var(--r-lg);border:2px solid var(--border);border-left-width:8px;
+  padding:20px 24px;margin-bottom:20px;background:var(--surface);box-shadow:var(--shadow-md);
+}
+.sc-main{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.sc-icon{
+  width:56px;height:56px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--disp);font-weight:800;font-size:28px;color:#fff;background:var(--text-3);
+}
+.sc-text{flex:1;min-width:240px}
+.sc-eyebrow{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);margin-bottom:2px}
+.sc-title{font-family:var(--disp);font-weight:800;font-size:22px;line-height:1.2}
+.sc-summary{font-size:13px;color:var(--text-2);margin-top:4px}
+.sc-counts{display:flex;gap:10px;flex-wrap:wrap}
+.sc-count{text-align:center;min-width:76px;padding:8px 12px;border-radius:var(--r);background:var(--surface-2);border:1px solid var(--border)}
+.sc-count strong{display:block;font-family:var(--disp);font-weight:800;font-size:22px;line-height:1.1}
+.sc-count span{font-size:9.5px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.06em}
+.sc-banner.sc-ok{border-color:var(--green);background:linear-gradient(110deg,var(--green-soft),var(--surface) 70%)}
+.sc-ok .sc-icon{background:var(--green)}
+.sc-ok .sc-title, .sc-ok .sc-count-key strong{color:var(--green)}
+.sc-ok .sc-count-diff{display:none}
+.sc-banner.sc-warn{border-color:var(--red);background:linear-gradient(110deg,var(--red-soft),var(--surface) 70%)}
+.sc-warn .sc-icon{background:var(--red)}
+.sc-warn .sc-title, .sc-warn .sc-count-diff strong{color:var(--red)}
+[data-theme="dark"] .sc-warn .sc-title, [data-theme="dark"] .sc-warn .sc-count-diff strong{color:#FF7A80}
+.sc-warn .sc-count-diff{border-color:var(--red)}
+#btnScToggle{margin-top:14px}
+.sc-detail{margin-top:14px;border-top:1px solid var(--border);padding-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.sc-detail-group-title{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-2);margin-bottom:6px}
+.sc-detail-list{font-family:var(--mono);font-size:12px;color:var(--text);line-height:1.9;max-height:220px;overflow:auto}
 
 /* Collapsed prep summary */
 .prep-collapsed{
@@ -502,10 +540,8 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 .q-metric-val{font-family:var(--disp);font-weight:800;font-size:24px}
 .q-metric-label{font-size:11px;color:var(--text-3);margin-top:2px}
 
-.q-final-cta{display:flex;align-items:center;justify-content:space-between;padding:22px 26px;background:var(--green-soft);border:1px solid var(--green);border-radius:var(--r-lg);flex-wrap:wrap;gap:14px}
-.q-final-cta.q-final-cta-blocked{background:var(--red-soft);border-color:var(--red)}
-.q-final-txt strong{display:block;font-family:var(--disp);font-weight:800;font-size:15px;color:var(--green);margin-bottom:2px}
-.q-final-txt span{font-size:11.5px;color:var(--text-2)}
+/* (nov-2026) Calidad vive en el paso Exportación: hero → exportar → detalle. */
+.q-detail-hd{font-family:var(--disp);font-weight:800;font-size:15px;margin:26px 0 12px}
 
 /* ══════════════════ CORRECCIONES ══════════════════ */
 .fix-hd{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}
@@ -1205,14 +1241,24 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
       <div class="err-log" id="errLog"><div class="err-log-inner" id="errLogInner"></div></div>
 
       <div class="prep-grid" id="prepGrid">
-        <div class="up-card" id="dropPDF">
-          <input type="file" id="filePDF" multiple accept=".pdf" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;z-index:1">
-          <div class="up-ico">&#128196;</div>
-          <div class="up-title">PDFs de cargas</div>
-          <div class="up-sub" id="pdfSub">Todos los archivos del día a la vez</div>
-          <div class="up-status" id="pdfStatus">Arrastra o haz clic</div>
-          <label class="up-folder-pick" for="filePDFFolder">o selecciona la carpeta completa</label>
-          <input type="file" id="filePDFFolder" webkitdirectory multiple style="display:none">
+        <!-- CARPETA PRIMERO (nov-2026): la carpeta del día es la opción
+             recomendada — botón principal + arrastrar la carpeta (ver
+             events.js → setupDrop, que ahora recorre carpetas). Los
+             archivos sueltos quedan como opción secundaria. Botones
+             reales (no <label>) para que funcionen con teclado. -->
+        <div class="up-card up-card-hero" id="dropPDF">
+          <div class="up-ico">&#128193;</div>
+          <div class="up-hero-body">
+            <div class="up-title">PDFs de cargas <span class="up-reco">Recomendado: carpeta del día</span></div>
+            <div class="up-sub" id="pdfSub">Selecciona o arrastra la carpeta completa — ida y retorno se separan solos</div>
+            <div class="up-hero-actions">
+              <button type="button" class="btn btn-amber" id="btnPickPDFFolder">&#128193; Seleccionar carpeta del día</button>
+              <button type="button" class="up-files-pick" id="btnPickPDFFiles">o elegir archivos sueltos</button>
+            </div>
+            <div class="up-status" id="pdfStatus">Esperando carpeta</div>
+          </div>
+          <input type="file" id="filePDF" multiple accept=".pdf" hidden>
+          <input type="file" id="filePDFFolder" webkitdirectory multiple hidden>
         </div>
         <div class="up-card" id="dropXLS">
           <input type="file" id="fileXLS" accept=".xlsx,.xls" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%">
@@ -1284,24 +1330,40 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
         </div>
       </div>
 
+      <!-- Vista contraída — se muestra automáticamente cuando las fuentes ya están cargadas.
+           (nov-2026) Va ANTES de la validación: resumen → resultado → Continuar. -->
+      <div class="prep-collapsed" id="prepCollapsed" style="display:none">
+        <div class="prep-collapsed-ico">&#10003;</div>
+        <div class="prep-collapsed-txt"><strong id="prepCollapsedTitle">Fuentes procesadas · <span id="prepCollapsedTime"></span></strong><span>Revisa el resultado de la validación y continúa a Correcciones</span></div>
+        <div class="prep-chips" id="prepChips"></div>
+        <button class="btn btn-ghost btn-sm" id="btnPrepReset">Reemplazar archivos</button>
+      </div>
+
       <!-- ── VALIDACIÓN DE FUENTES — Excel vs PDF (NUEVO, ago-2026) ──
            Oculta por defecto hasta que haya algo que comparar (ver
            events/events.js → triggerMerge() y
            features/source-check.js). Puramente informativa: nunca
            bloquea "Continuar a Correcciones" ni la exportación, sin
-           importar el estado que muestre. -->
-      <div class="card card-pad" id="sourceCheckCard" style="display:none;margin-bottom:20px">
-        <div class="sc-hdr">
-          <div class="sc-hdr-title">🔎 Validación de fuentes — Excel vs PDF</div>
-          <span class="status-pill" id="scStatusPill">—</span>
+           importar el estado que muestre.
+           CAMBIO (nov-2026): banner de estado a todo color (.sc-ok /
+           .sc-warn) en vez de una pill chica — el resultado se nota a la
+           primera; role="status" lo anuncia a lectores de pantalla. -->
+      <div class="sc-banner" id="sourceCheckCard" role="status" aria-live="polite" style="display:none">
+        <div class="sc-main">
+          <div class="sc-icon" id="scIcon" aria-hidden="true"></div>
+          <div class="sc-text">
+            <div class="sc-eyebrow">Validación de fuentes · Excel vs PDF</div>
+            <div class="sc-title" id="scTitle">—</div>
+            <div class="sc-summary" id="scSummary"></div>
+          </div>
+          <div class="sc-counts">
+            <div class="sc-count"><strong id="scExcelCount">0</strong><span>Excel</span></div>
+            <div class="sc-count"><strong id="scPdfCount">0</strong><span>PDF</span></div>
+            <div class="sc-count sc-count-key"><strong id="scMatchCount">0</strong><span>Coinciden</span></div>
+            <div class="sc-count sc-count-diff" id="scDiffWrap"><strong id="scDiffCount">0</strong><span>Diferencias</span></div>
+          </div>
         </div>
-        <div class="sc-counts">
-          <div class="sc-count"><strong id="scExcelCount">0</strong><span>Excel</span></div>
-          <div class="sc-count"><strong id="scPdfCount">0</strong><span>PDF</span></div>
-          <div class="sc-count"><strong id="scMatchCount">0</strong><span>Coinciden</span></div>
-        </div>
-        <div class="sc-summary" id="scSummary"></div>
-        <button class="btn btn-ghost btn-sm" id="btnScToggle" style="display:none">Ver diferencias</button>
+        <button class="btn btn-ghost btn-sm" id="btnScToggle" style="display:none">Ocultar diferencias</button>
         <div class="sc-detail" id="scDetail" style="display:none"></div>
       </div>
 
@@ -1311,14 +1373,6 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
              cabecera "simplificación del flujo, Etapa 4". El id del
              botón se conserva tal cual para minimizar el diff en JS. -->
         <button class="btn btn-amber" id="btnGoTable">Continuar a Correcciones →</button>
-      </div>
-
-      <!-- Vista contraída — se muestra automáticamente cuando las 4 fuentes ya están cargadas -->
-      <div class="prep-collapsed" id="prepCollapsed" style="display:none">
-        <div class="prep-collapsed-ico">✓</div>
-        <div class="prep-collapsed-txt"><strong id="prepCollapsedTitle">Fuentes procesadas · <span id="prepCollapsedTime"></span></strong><span>Todo listo para trabajar en la Mesa de Trabajo</span></div>
-        <div class="prep-chips" id="prepChips"></div>
-        <button class="btn btn-ghost btn-sm" id="btnPrepReset">Reemplazar archivos</button>
       </div>
     </section>
 
@@ -1377,7 +1431,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
              Mismo destino que #btnGoQuality (más abajo, dentro del
              estado "todo corregido"), pero disponible en todo momento
              — antes solo aparecía cuando ya no quedaban incidencias. -->
-        <button class="btn btn-ghost btn-sm" id="btnGoQualityHeader">📊 Ver detalle de calidad →</button>
+        <button class="btn btn-ghost btn-sm" id="btnGoQualityHeader">&#128202; Ver calidad y exportar &rarr;</button>
       </div>
 
       <div class="fix-hd">
@@ -1399,7 +1453,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
         <div class="fix-empty-ico" id="fixEmptyIco">📥</div>
         <div class="fix-empty-title" id="fixEmptyTitle">Aún no hay datos</div>
         <div class="fix-empty-sub" id="fixEmptySub">Completa las 4 fuentes en Preparación para empezar a corregir.</div>
-        <div style="margin-top:18px"><button class="btn btn-amber" id="btnGoQuality">Ver Dashboard de Calidad →</button></div>
+        <div style="margin-top:18px"><button class="btn btn-amber" id="btnGoQuality">Ver calidad y exportar &rarr;</button></div>
       </div>
 
       <!-- Cambios guardados — NUEVO (oct-2026). Antes (lo que detectó la
@@ -1425,19 +1479,18 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
       </div>
     </section>
 
-    <!-- ══════════ CALIDAD ══════════ -->
-    <!-- CAMBIO (jul-2026 — Etapa 4): ya no es un paso numerado del
-         flujo diario — el contador/progreso y el botón tricolor de
-         Correcciones ya cubren la decisión de "¿puedo exportar?" en
-         el día a día. Este dashboard sigue completo y accesible desde
-         el nuevo botón "📊 Ver detalle de calidad" en la cabecera de
-         Correcciones, y también desde el estado "todo corregido". -->
-    <section class="screen" data-screen="quality">
+    <!-- ══════════ CALIDAD + EXPORTACIÓN ══════════ -->
+    <!-- CAMBIO (nov-2026): el Dashboard de Calidad vivía en una pantalla
+         fuera del stepper y solo se llegaba con dos botones — "se perdía".
+         Ahora es la cabecera del paso 3: calidad del día → exportar →
+         detalle por métrica. Mismos IDs: UI.renderQualityScreen() y
+         UI.renderExportScreen() no cambian de contrato. -->
+    <section class="screen" data-screen="export">
       <div class="screen-hd">
         <div>
-          <div class="eyebrow">📊 Detalle de calidad · acceso desde Correcciones</div>
-          <div class="screen-title">Dashboard de calidad</div>
-          <div class="screen-sub">Revisa el resultado antes de exportar el día operativo.</div>
+          <div class="eyebrow">Paso 3 de 3</div>
+          <div class="screen-title">Calidad y exportación</div>
+          <div class="screen-sub">Revisa la calidad del día y genera el Excel unificado — queda guardado en el historial permanente.</div>
         </div>
       </div>
 
@@ -1454,21 +1507,6 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
             <div class="q-ba-arrow">→</div>
             <div class="q-ba-item"><div class="q-ba-num" id="qBaFinal" style="color:var(--amber)">—</div><div class="q-ba-label">Final</div></div>
           </div>
-        </div>
-      </div>
-
-      <div class="q-metrics" id="qMetrics"></div>
-
-      <div class="q-final-cta" id="qFinalCta"></div>
-    </section>
-
-    <!-- ══════════ EXPORTACIÓN ══════════ -->
-    <section class="screen" data-screen="export">
-      <div class="screen-hd">
-        <div>
-          <div class="eyebrow">Paso 3 de 3</div>
-          <div class="screen-title">Exportación</div>
-          <div class="screen-sub">Genera el Excel unificado del día y guárdalo en el historial permanente.</div>
         </div>
       </div>
 
@@ -1490,6 +1528,9 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
           <button class="btn btn-danger-outline btn-sm" id="btnForceExport">Exportar de todas formas →</button>
         </div>
       </div>
+
+      <div class="q-detail-hd">Detalle de calidad</div>
+      <div class="q-metrics" id="qMetrics"></div>
     </section>
 
     <!-- ══════════ ADMINISTRACIÓN ══════════ -->
