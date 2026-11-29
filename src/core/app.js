@@ -540,14 +540,15 @@ async function continueInit() {
   }).catch(e => console.warn('[FactCache] No se pudo cargar al arrancar:', e));
 
   Events.setupDrop('dropPDF', 'filePDF', Events.handlePDFs.bind(Events));
-  // NUEVO (oct-2026 — seleccion de carpeta completa): input aparte
-  // (webkitdirectory), activado por el link "o selecciona la carpeta
-  // completa" dentro de la misma tarjeta — no usa Events.setupDrop()
-  // porque no es una zona de drag&drop, solo un input oculto disparado
-  // por su <label>. El filtro ida/retorno corre DENTRO de
+  // CARPETA PRIMERO (nov-2026): input aparte (webkitdirectory) disparado
+  // por el botón principal de la tarjeta; los archivos sueltos son el botón
+  // secundario. Arrastrar una carpeta a la tarjeta también funciona
+  // (Events.setupDrop la recorre). El filtro ida/retorno corre DENTRO de
   // Events.handlePDFs() (ver processors/pdf-trip-type.js), así que
   // comparte el mismo camino sin importar como se eligieron los archivos.
   const filePDFFolder = document.getElementById('filePDFFolder');
+  document.getElementById('btnPickPDFFolder').addEventListener('click', () => filePDFFolder.click());
+  document.getElementById('btnPickPDFFiles').addEventListener('click', () => document.getElementById('filePDF').click());
   filePDFFolder.addEventListener('change', () => {
     Events.handlePDFs([...filePDFFolder.files]);
     filePDFFolder.value = '';
@@ -823,8 +824,9 @@ async function continueInit() {
   });
 
   const btnGoQuality = document.getElementById('btnGoQuality');
-  if (btnGoQuality) btnGoQuality.addEventListener('click', () => goStep('quality'));
-  document.getElementById('btnGoQualityHeader')?.addEventListener('click', () => goStep('quality'));
+  // (nov-2026) Calidad vive ahora en el paso Exportación — ver index.html.
+  if (btnGoQuality) btnGoQuality.addEventListener('click', () => goStep('export'));
+  document.getElementById('btnGoQualityHeader')?.addEventListener('click', () => goStep('export'));
   document.getElementById('btnFixContinue')?.addEventListener('click', () => goStep('export'));
 
   document.getElementById('btnCelebrateClose')?.addEventListener('click', () => {

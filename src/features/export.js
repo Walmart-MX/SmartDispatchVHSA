@@ -282,8 +282,10 @@ export async function exportXLSX(rows, exportType, sessionDate) {
     if (INT_COLS.has(col)) {
       const s = String(val).trim();
       // Un marchamo con cero inicial ("012345") se conserva como TEXTO —
-      // parseInt lo convertiría en 12345 y perdería el cero.
-      if (MARCHAMO_COLS.has(col) && /^0\d+$/.test(s)) return s;
+      // parseInt lo convertiría en 12345 y perdería el cero. Igual la factura
+      // de VIAJE REPETIDO ("04659086270", nov-2026 — ver processors/factura.js):
+      // ese 0 es lo que evita el duplicado en pagos.
+      if ((MARCHAMO_COLS.has(col) || col === 'FAC.') && /^0\d+$/.test(s)) return s;
       // CAJAS con letras ("3T" = 3 tarimas movidas, viene así del ruteo) se
       // conserva como TEXTO — parseInt lo dejaría en 3 y se pierde la T.
       if (col === 'CAJAS' && /[A-Z]/i.test(s)) return s;

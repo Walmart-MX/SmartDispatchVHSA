@@ -70,6 +70,11 @@ export const State = {
   // ── Fuentes crudas del día operativo (4 obligatorias) ──
   // pdfData: Map<'ruta|factura' | 'ruta|D|destino', rawRow> — ver pdf.js/events.js.
   pdfData: new Map(),
+  // pdfSinDatos: Map<nombreArchivo, ruta> — PDFs de ida que SÍ se cargaron pero
+  // de los que no se leyó ninguna entrega (nov-2026, día 28-11: 1104.pdf). Solo
+  // sirve para que la Validación de fuentes diga "el PDF existe pero no se pudo
+  // leer" en vez de "falta el PDF" (features/source-check.js). No se persiste.
+  pdfSinDatos: new Map(),
   // xlsData: Array<rawRow> de la hoja RUTEO NUEVO, o null si no se ha cargado.
   xlsData: null,
   // mode: 'sinmacro' (el de siempre) | 'macro' (excepción puntual) — ver features/source-mode.js.

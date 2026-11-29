@@ -171,8 +171,9 @@
  *
  *   Mismo principio que ya se aplicó a marchamos (extracción tolerante
  *   por campo): ROW_RE ahora captura CUALQUIER corrida de 10 dígitos
- *   en la posición de factura, sin exigir el prefijo estructuralmente.
- *   La validación real de formato (_isValidFactura()) se hace DESPUÉS
+ *   en la posición de factura, sin exigir el prefijo estructuralmente
+ *   (nov-2026: de 8 a 12 dígitos — ver FIX junto a ROW_RE, viaje repetido).
+ *   La validación real de formato (isValidFactura(), processors/factura.js) se hace DESPUÉS
  *   de capturar — si no pasa, se registra en `facturaIssues` (mismo
  *   patrón que `marchamoIssues`) para diagnóstico vía sve.js (regla
  *   'bad_fact', INFORMATIVA).
@@ -465,8 +466,11 @@
  * funciones puras de transformación de datos. MAX_MARCH_SLOTS se
  * duplica localmente (mismo valor que MAX_MARCH en core/constants.js)
  * en vez de importarlo, para preservar esa independencia — pdf.js no
- * debe depender de ningún otro módulo propio.
+ * debe depender de ningún otro módulo propio. ÚNICA EXCEPCIÓN (nov-2026):
+ * processors/factura.js — también puro y sin dependencias; es la regla
+ * única del formato de factura que comparte con merge.js.
  */
+import { isValidFactura } from './factura.js';
 
 /** Máximo de marchamos por entrega — debe coincidir con MAX_MARCH (core/constants.js).
  *  Exportado (oct-2026) para que processors/pdf-stride.js reutilice el mismo límite —
@@ -489,20 +493,6 @@ const MARC_CANDIDATE_RE = /^\d{3,10}$/;
  *  confirmado con muestra real de Stride. @private */
 export function _isValidMarchamo(s) {
   return MARC_RE.test(String(s || '').trim());
-}
-
-/**
- * Formato válido de factura del CeDis: siempre 4659 + 6 dígitos (ej.
- * "4659060453"). NUEVO (ago-2026, Alcance B — falso positivo
- * 'dette_sin_pdf' por factura con typo de origen, ver nota de cabecera
- * "FIX (ago-2026) — factura con formato inválido no debe perder la
- * entrega completa" más arriba).
- */
-const FACT_RE = /^4659\d{6}$/;
-
-/** Valida el formato final de una factura ya extraída. @private */
-function _isValidFactura(s) {
-  return FACT_RE.test(String(s || '').trim());
 }
 
 /**
@@ -1017,19 +1007,28 @@ function _dedupeByDestino(list) {
     // nada que consolidar en ese caso.
     const key = r.destino || Symbol();
     if (!byKey.has(key)) {
-      byKey.set(key, { ...r, marchamos: [...r.marchamos], marchamoIssues: [...r.marchamoIssues], facturaIssues: [...(r.facturaIssues || [])] });
+      byKey.set(key, { ...r, marchamos: [...r.marchamos], marchamoIssues: [...r.marchamoIssues], facturaIssues: [...(r.facturaIssues || [])], facturas: r.factura ? [r.factura] : [] });
       order.push(key);
       continue;
     }
     const existing = byKey.get(key);
-    // Conserva factura/tarimas del primer bloque (idénticos entre
-    // repeticiones del mismo HUB); toma los marchamos de cualquiera de
-    // las repeticiones que sí los traiga. facturaIssues (NUEVO,
-    // ago-2026) se concatena igual que marchamoIssues — diagnóstico
-    // puramente informativo, nunca decide cuál factura "gana".
+    // Conserva la factura del primer bloque (la "representativa", FAC.); toma
+    // los marchamos de cualquiera de las repeticiones que sí los traiga.
+    // facturaIssues (NUEVO, ago-2026) se concatena igual que marchamoIssues —
+    // diagnóstico puramente informativo, nunca decide cuál factura "gana".
     if (!existing.marchamos.length && r.marchamos.length) existing.marchamos = [...r.marchamos];
     if (r.marchamoIssues.length) existing.marchamoIssues.push(...r.marchamoIssues);
     if (r.facturaIssues && r.facturaIssues.length) existing.facturaIssues.push(...r.facturaIssues);
+    // FIX (nov-2026, día 28-11, ruta 1104 — decisión de Eduardo): cada fila
+    // con factura DISTINTA es otra orden de compra de la misma entrega (las
+    // 6 tiendas que van al HUB): sus tarimas se SUMAN (6+9+5+5+1+1 = 27, el
+    // "Tarimas/Etiquetas" del total del PDF) y su factura se agrega a
+    // `facturas` (merge.js suma los montos). La MISMA factura impresa otra vez
+    // es una repetición literal y no cuenta doble — criterio original de jul-2026.
+    if (r.factura && !existing.facturas.includes(r.factura)) {
+      existing.facturas.push(r.factura);
+      existing.tarimas = String((parseInt(existing.tarimas, 10) || 0) + (parseInt(r.tarimas, 10) || 0));
+    }
   }
   return order.map(k => byKey.get(k));
 }
@@ -1130,7 +1129,7 @@ function _splitUnifiedBlocksByTrailer(rawRows) {
  *
  * A diferencia de _dedupeByDestino() (que conserva solo la PRIMERA
  * aparición sin sumar — pensada para un HUB literalmente repetido dos
- * veces por WTMS), aquí cada fila del bloque representa una
+ * veces por WTMS; desde nov-2026 sí suma las filas con factura DISTINTA), aquí cada fila del bloque representa una
  * factura/invoice DISTINTA de una misma entrega física — todas las
  * filas que comparten destino dentro de este bloque deben sumarse
  * (mismo criterio que ya usaba, antes de esta generalización, el caso
@@ -1165,7 +1164,9 @@ function _groupBlockByDestino(blockRows) {
     // "representativa" de la entrega es la de su primer invoice.
     const facturaIssues = rows[0].facturaIssues || [];
     const tarimas = String(rows.reduce((s, r) => s + (parseInt(r.tarimas, 10) || 0), 0));
-    return { destino: rows[0].destino, factura: rows[0].factura, tarimas, marchamos, marchamoIssues, facturaIssues };
+    // Todas las facturas de la entrega (sin repetir) — merge.js suma sus montos (nov-2026).
+    const facturas = [...new Set(rows.map(r => r.factura).filter(Boolean))];
+    return { destino: rows[0].destino, factura: rows[0].factura, facturas, tarimas, marchamos, marchamoIssues, facturaIssues };
   });
 }
 
@@ -1284,7 +1285,15 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
   // TIENDA|HUB) — es la evidencia física de que la ruta descarga en un
   // HUB (DESCO/FRIALSA), aunque la marca a mano del RUTEO falte o esté en
   // otra fila. Se expone como `esHub` en cada entrega (ver processors/desco.js).
-  const ROW_RE  = /^CeDis\s+(?<tipo>TIENDA|HUB)\s+(?<placa>\S+)\s+\d+\s+(?<factura>\d{10})\s+(?<tarimas>\d+)\s+\d+\s+\d+\s+\d+\s+[\d.]+(?:\s+(?<marchamo>\S+))?$/;
+  // FIX (nov-2026, día 28-11, ruta 1104): la factura se acepta de 8 a 12
+  // dígitos (antes exactamente 10). Las facturas de VIAJE REPETIDO llevan un
+  // 0/1 al inicio ("04659086270", 11 dígitos) y el regex COMPLETO fallaba:
+  // el PDF entero quedaba sin entregas (sin operador, HUB, marchamos...) aunque
+  // existiera. Una factura rara es UN campo, no motivo para perder la fila:
+  // su formato se valida aparte (isValidFactura → facturaIssues). El rango
+  // sigue acotado a propósito: tarimas/GLS nunca traen 8+ dígitos, así que
+  // una fila SIN factura no se puede leer corrida una columna.
+  const ROW_RE  = /^CeDis\s+(?<tipo>TIENDA|HUB)\s+(?<placa>\S+)\s+\d+\s+(?<factura>\d{8,12})\s+(?<tarimas>\d+)\s+\d+\s+\d+\s+\d+\s+[\d.]+(?:\s+(?<marchamo>\S+))?$/;
   // CONT_RE — línea de continuación que trae el destino real (grupo 1).
   // FIX (sep-2026, ver nota de cabecera "segunda factura embebida"):
   // se agrega un grupo opcional intermedio para una SEGUNDA factura de
@@ -1295,7 +1304,10 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
   // más de 6 dígitos (ver MARC_RE), así que no hay ambigüedad posible.
   // El grupo del marchamo (ahora grupo 3) sigue siendo \S+ OPCIONAL,
   // sin cambios de criterio respecto a antes.
-  const CONT_RE = /^4659\s+(\w+)(?:\s+(\d{10}))?(?:\s+(\S+))?$/;
+  // FIX (nov-2026): la segunda factura también acepta el prefijo 0/1 de
+  // viaje repetido (ver processors/factura.js). Solo ese caso exacto — no
+  // cualquier 11 dígitos — para no robarle al marchamo lo que hoy le toca.
+  const CONT_RE = /^4659\s+(\w+)(?:\s+(\d{10}|[01]4659\d{6}))?(?:\s+(\S+))?$/;
   const STOP_RE = /^(Total de ordenes|Fin del informe|Walmart)/i;
   const DEST_RE = /^(?:TIENDA|HUB)\s+(\d+)\s+-\s+Zona horaria/i;
 
@@ -1334,7 +1346,7 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
       const { tipo, placa, factura: facturaRaw, tarimas, marchamo } = rm.groups;
       const factura = facturaRaw;
       const facturaIssues = [];
-      if (!_isValidFactura(facturaRaw)) facturaIssues.push({ raw: facturaRaw });
+      if (!isValidFactura(facturaRaw)) facturaIssues.push({ raw: facturaRaw });
 
       const marchamos = [], marchamoIssues = [];
 
@@ -1371,7 +1383,7 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
             const raw2 = cm[2];
             extraFacturaRow = {
               factura: raw2, tarimas: '0', marchamos: [], marchamoIssues: [], placa,
-              facturaIssues: _isValidFactura(raw2) ? [] : [{ raw: raw2 }],
+              facturaIssues: isValidFactura(raw2) ? [] : [{ raw: raw2 }],
               destino: cm[1]
             };
           }
@@ -1464,7 +1476,7 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
         // asignación con evidencia del Excel — el PDF NO dice qué remolque
         // es qué ruta (ver nota de cabecera). `ruta` conserva la regla
         // histórica (bloque 0 → ruta mayor) como valor por defecto.
-        result.push({ ruta, operador, destino: e.destino, factura: e.factura, tarimas: e.tarimas, marchamos: e.marchamos, marchamoIssues: e.marchamoIssues, facturaIssues: e.facturaIssues, cita: '', hrDespacho, bloque: idx, rutasPar: rutasPorMagnitud });
+        result.push({ ruta, operador, destino: e.destino, factura: e.factura, facturas: e.facturas, tarimas: e.tarimas, marchamos: e.marchamos, marchamoIssues: e.marchamoIssues, facturaIssues: e.facturaIssues, cita: '', hrDespacho, bloque: idx, rutasPar: rutasPorMagnitud });
       });
     });
   } else {
@@ -1473,7 +1485,7 @@ const rutas        = isUnified ? [unifiedMatch[1], unifiedMatch[2]] : [baseName]
     // cabecera "FIX (jul-2026) — falso positivo por HUB repetido".
     const deduped = _dedupeByDestino(filteredRawRows);
     for (const r of deduped) {
-      result.push({ ruta: rutas[0], operador, destino: r.destino, factura: r.factura, tarimas: r.tarimas, marchamos: r.marchamos, marchamoIssues: r.marchamoIssues || [], facturaIssues: r.facturaIssues || [], cita: '', hrDespacho });
+      result.push({ ruta: rutas[0], operador, destino: r.destino, factura: r.factura, facturas: r.facturas, tarimas: r.tarimas, marchamos: r.marchamos, marchamoIssues: r.marchamoIssues || [], facturaIssues: r.facturaIssues || [], cita: '', hrDespacho });
     }
   }
 

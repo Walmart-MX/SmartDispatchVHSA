@@ -205,13 +205,14 @@
  */
 import { State } from '../core/state.js';
 import { normOp } from '../utils/format.js';
+import { droppedFiles } from '../utils/drop-files.js';
 import { UI } from '../ui/ui.js';
 import { EditSystem } from '../editing/edit-system.js';
 import { WarnModal } from '../editing/warn-modal.js';
 import { RoutePicker } from '../editing/route-picker.js';
 import { FactCache } from '../features/fact-cache.js';
 import { Autosave } from '../features/autosave.js';
-import { pdfExtract, parsePDF } from '../processors/pdf.js';
+import { pdfExtract, parsePDF, rutaFromFilename } from '../processors/pdf.js';
 import { detectTipoCarga, clasificarTipoCarga } from '../processors/pdf-trip-type.js';
 import { processXLS } from '../processors/excel.js';
 import { DespachoPanel } from '../features/despacho-panel.js';
@@ -268,7 +269,8 @@ export const Events = {
     const input = document.getElementById(inputId);
     zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag'); });
     zone.addEventListener('dragleave', ()=> zone.classList.remove('drag'));
-    zone.addEventListener('drop',      e => { e.preventDefault(); zone.classList.remove('drag'); handler([...e.dataTransfer.files]); });
+    // Carpetas soltadas: se entra a su contenido (utils/drop-files.js, nov-2026).
+    zone.addEventListener('drop',      e => { e.preventDefault(); zone.classList.remove('drag'); droppedFiles(e.dataTransfer).then(handler).catch(err => console.warn('[drop] No se pudo leer lo arrastrado:', err)); });
     input.addEventListener('change',   ()=> { handler([...input.files]); input.value = ''; });
   },
 
@@ -368,6 +370,8 @@ export const Events = {
     // processors/pdf.js → parsePDF() (campo `unrecognizedCitas`) y la
     // sincronización al final de este método.
     const citaMissesRaw = [];
+    // PDFs que se cargaron pero no dieron ninguna entrega — ver State.pdfSinDatos.
+    const sinDatos = new Map();
     try {
       for (let i = 0; i < files.length; i++) {
         UI.setProgress(i + 1, files.length, files[i].name);
@@ -383,6 +387,7 @@ export const Events = {
             if (clase === 'retorno') { retornoSkipped.push(files[i].name); continue; }
             if (clase === 'desconocido') {
               unknownSkipped.push(`${files[i].name} (Tipo de carga: "${tipoCarga || '—'}")`);
+              sinDatos.set(files[i].name, rutaFromFilename(files[i].name));
               continue;
             }
           }
@@ -425,8 +430,14 @@ export const Events = {
             citaMissesRaw.push({ sourceId: 'pdf', keyName: 'patron_texto', keyValue: m.signature, ruta: m.ruta });
           });
           if (parsed.length) ok++;
-          else errors.push('Sin datos: ' + files[i].name);
-        } catch (e) { errors.push('Error: ' + files[i].name + ' — ' + e.message); }
+          else {
+            sinDatos.set(files[i].name, rutaFromFilename(files[i].name));
+            errors.push(`Sin entregas legibles: ${files[i].name} — el PDF se cargó, pero no se reconoció su tabla de carga.`);
+          }
+        } catch (e) {
+          sinDatos.set(files[i].name, rutaFromFilename(files[i].name));
+          errors.push('Error: ' + files[i].name + ' — ' + e.message);
+        }
       }
     } finally {
       UI.setSourceProcessing('pdf', false);
@@ -455,9 +466,10 @@ export const Events = {
     // falló, se conserva lo anterior. El checkbox se desmarca siempre
     // tras usarse para no dejar el modo activo por accidente.
     if (replaceAll) {
-      if (ok > 0) State.pdfData = target;
+      if (ok > 0) { State.pdfData = target; State.pdfSinDatos = new Map(); }
       else errors.push('Ningún PDF válido — se conservaron los PDFs anteriores.');
     }
+    sinDatos.forEach((ruta, name) => State.pdfSinDatos.set(name, ruta));
     if (cbReplace) cbReplace.checked = false;
 
     // El estado refleja el ACUMULADO en memoria, no solo este lote.

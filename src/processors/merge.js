@@ -177,6 +177,7 @@ import { getSW } from '../core/fiscal-calendar.js';
 import { computeTimes } from '../core/time-engine.js';
 import { IncidentStore } from '../features/incidents/incident-store.js';
 import { INCIDENT_TYPES } from '../features/incidents/incident-types.js';
+import { facturaKey } from './factura.js';
 
 /** Nombres de día en español para la columna DIA — derivados de FECHA. @private */
 const DIA_NAMES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
@@ -195,6 +196,22 @@ const DIA_NAMES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','S
 function dayFact(factKey, invoiceRow) {
   if (State.mode === MODE_SIN_MACRO) return invoiceRow?.load ? { gls: invoiceRow.load, horaFact: '' } : null;
   return State.factData.get(factKey) || null;
+}
+
+/**
+ * MONTO FACTURA de la entrega = suma de TODAS sus facturas que vengan en el
+ * Reporte de Facturación (nov-2026, día 28-11, ruta 1104 — decisión de
+ * Eduardo: el HUB recibe las 6 órdenes de compra, así que su monto es el de
+ * las 6). Con una sola factura da exactamente lo mismo que antes. Si alguna
+ * no viene en el reporte del día se suman las que sí — nunca queda por
+ * debajo del valor anterior (el de la primera factura). '' si no hay ninguna.
+ * @private
+ */
+function montoEntrega(pdfRow, invoiceRow) {
+  const facturas = pdfRow?.facturas?.length ? pdfRow.facturas : [];
+  if (facturas.length < 2) return invoiceRow ? invoiceRow.monto : '';
+  const montos = facturas.map(f => State.invoiceData.get(facturaKey(f))).filter(Boolean).map(i => i.monto);
+  return montos.length ? Math.round(montos.reduce((s, m) => s + m, 0) * 100) / 100 : '';
 }
 
 /**
@@ -281,7 +298,10 @@ export function runMerge() {
       }
     }
 
-    const factKey = pdfRow ? String(pdfRow.factura || '').trim() : '';
+    // facturaKey(): la factura de VIAJE REPETIDO ("04659086270") se busca
+    // como la original ("4659086270"), que es como la conoce el Reporte de
+    // Facturación. FAC_PDF (abajo) conserva el valor del PDF tal cual.
+    const factKey = pdfRow ? facturaKey(pdfRow.factura) : '';
     // 5ª fuente (OBLIGATORIA): Reporte de Facturación mainframe — ver
     // processors/invoice-report.js. Events.checkSources() ya garantizó que
     // no esté vacío; aun así una factura PUNTUAL puede faltar (ej. typo de
@@ -361,7 +381,7 @@ export function runMerge() {
       nr['_GLS'] = ''; nr['_HORA_FACT'] = ''; nr['_factSource'] = ''; nr['_factCacheDate'] = '';
     }
 
-    nr['_MONTO_FACTURA'] = invoiceRow ? invoiceRow.monto : '';
+    nr['_MONTO_FACTURA'] = montoEntrega(pdfRow, invoiceRow);
 
     if (despRow) { nr['_HR_DESP'] = despRow.hrDesp; nr['_CASETA'] = despRow.caseta; nr['_WTMS'] = despRow.wtms; nr['_ID_IDA'] = despRow.idIda; }
     else         { nr['_HR_DESP'] = ''; nr['_CASETA'] = ''; nr['_WTMS'] = ''; nr['_ID_IDA'] = ''; }

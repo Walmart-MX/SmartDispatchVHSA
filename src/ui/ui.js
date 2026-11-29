@@ -302,6 +302,11 @@ let _qualityBaseline = null;
 // (ver UI.resetFixPeak(), llamado desde Events.triggerMerge()).
 let _fixPeakTotal = null;
 
+// Validación de fuentes (nov-2026): las diferencias se muestran ABIERTAS por
+// defecto; true solo si el usuario las ocultó con #btnScToggle. Se reinicia
+// cuando la tarjeta se oculta (fuentes nuevas).
+let _scDetailHidden = false;
+
 // Mapea la clave de fuente ('pdf'|'xls'|'wtms'|'desp') al sufijo de
 // IDs usado en el HTML de Preparación (#dropPDF/#pdfSub/#pdfStatus, etc).
 const SOURCE_ID = { pdf: 'PDF', xls: 'XLS', wtms: 'WTMS', desp: 'DESP', montos: 'MONTOS' };
@@ -613,6 +618,7 @@ showAuthFull() {
    * Pinta (o esconde) la tarjeta "Validación de fuentes" de Preparación.
    * @param {null|{excelCount:number,pdfCount:number,matchCount:number,
    *   diffCount:number,missingInPdf:string[],onlyInPdf:string[],
+   *   rutasSinPdf:Array<{ruta,entregas,archivo}>,
    *   status:'ok'|'warn'}} result — salida de compareExcelPdf(), o null
    *   si falta Excel o PDF todavía (oculta la tarjeta por completo).
    */
@@ -620,13 +626,15 @@ showAuthFull() {
     const card = document.getElementById('sourceCheckCard');
     if (!card) return;
 
-    const pill      = document.getElementById('scStatusPill');
+    const icon      = document.getElementById('scIcon');
+    const title     = document.getElementById('scTitle');
     const summary   = document.getElementById('scSummary');
     const toggleBtn = document.getElementById('btnScToggle');
     const detail    = document.getElementById('scDetail');
 
     if (!result) {
       card.style.display = 'none';
+      _scDetailHidden = false;
       if (detail) { detail.style.display = 'none'; detail.innerHTML = ''; }
       if (toggleBtn) toggleBtn.style.display = 'none';
       return;
@@ -636,26 +644,46 @@ showAuthFull() {
     document.getElementById('scExcelCount').textContent = result.excelCount;
     document.getElementById('scPdfCount').textContent    = result.pdfCount;
     document.getElementById('scMatchCount').textContent  = result.matchCount;
+    document.getElementById('scDiffCount').textContent   = result.diffCount;
+    const plural = (n, word) => `${n} ${word}${n !== 1 ? 's' : ''}`;
 
+    // CAMBIO (nov-2026): banner de estado a todo color en vez de una pill —
+    // el resultado tiene que notarse a la primera, bueno o malo.
     if (result.status === 'ok') {
-      pill.className   = 'status-pill ok';
-      pill.textContent = '🟢 Fuentes conciliadas';
-      summary.textContent = `${result.matchCount} entrega${result.matchCount!==1?'s':''} coinciden entre Excel y PDF.`;
+      card.className    = 'sc-banner sc-ok';
+      icon.textContent  = '\u2713';
+      title.textContent = 'Fuentes conciliadas';
+      summary.textContent = `${plural(result.matchCount, 'entrega')} coinciden entre el Excel y los PDFs. Puedes continuar con confianza.`;
       if (toggleBtn) toggleBtn.style.display = 'none';
       if (detail) { detail.style.display = 'none'; detail.innerHTML = ''; }
       return;
     }
 
-    pill.className   = 'status-pill warn';
-    pill.textContent = '🟡 Revisar diferencias';
-    summary.textContent = `⚠ ${result.diffCount} diferencia${result.diffCount!==1?'s':''} detectada${result.diffCount!==1?'s':''} — esto es informativo, no bloquea la preparación.`;
+    card.className    = 'sc-banner sc-warn';
+    icon.textContent  = '!';
+    title.textContent = `Las fuentes no coinciden: ${plural(result.diffCount, 'diferencia')}`;
+    // NUEVO (nov-2026): una ruta completa sin PDF se dice primero y con nombre —
+    // no se deja enterrada entre las entregas sueltas.
+    const sinPdf = result.rutasSinPdf || [];
+    const sinPdfNote = sinPdf.length
+      ? `Falta el PDF de ${plural(sinPdf.length, 'ruta')}: ${sinPdf.slice(0, 8).map(s => s.ruta).join(', ')}${sinPdf.length > 8 ? '…' : '.'} `
+      : '';
+    summary.textContent = `${sinPdfNote}Solo ${result.matchCount} de ${Math.max(result.excelCount, result.pdfCount)} entregas cuadran. Revisa la lista antes de continuar (no bloquea).`;
+    // Abierto por defecto: si hay diferencias, se ven sin dar clic.
+    if (detail) detail.style.display = _scDetailHidden ? 'none' : '';
     if (toggleBtn) {
       toggleBtn.style.display = '';
-      const isOpen = detail && detail.style.display && detail.style.display !== 'none';
-      toggleBtn.textContent = isOpen ? 'Ocultar diferencias' : 'Ver diferencias';
+      toggleBtn.textContent = _scDetailHidden ? 'Ver diferencias' : 'Ocultar diferencias';
     }
     if (detail) {
+      const sinPdfItem = s => `Ruta ${escH(s.ruta)} · ${plural(s.entregas, 'entrega')} — `
+        + (s.archivo ? `su PDF (${escH(s.archivo)}) se cargó, pero no se pudo leer` : 'no se cargó su PDF');
       detail.innerHTML =
+        (sinPdf.length ? `
+          <div class="sc-detail-group">
+            <div class="sc-detail-group-title">Rutas sin PDF (${sinPdf.length})</div>
+            <div class="sc-detail-list">${sinPdf.map(sinPdfItem).join('<br>')}</div>
+          </div>` : '') +
         (result.missingInPdf.length ? `
           <div class="sc-detail-group">
             <div class="sc-detail-group-title">Faltantes en PDF (${result.missingInPdf.length})</div>
@@ -675,6 +703,7 @@ showAuthFull() {
     const btn    = document.getElementById('btnScToggle');
     if (!detail || !btn) return;
     const willShow = detail.style.display === 'none' || !detail.style.display;
+    _scDetailHidden = !willShow;
     detail.style.display = willShow ? '' : 'none';
     btn.textContent = willShow ? 'Ocultar diferencias' : 'Ver diferencias';
   },
@@ -929,7 +958,6 @@ showAuthFull() {
     const baInit   = document.getElementById('qBaInitial');
     const baFinal  = document.getElementById('qBaFinal');
     const metrics  = document.getElementById('qMetrics');
-    const ctaWrap  = document.getElementById('qFinalCta');
     if (!metrics) return;
 
     const { ok } = Events ? Events.checkSources() : { ok: true };
@@ -942,7 +970,6 @@ showAuthFull() {
       if (baInit)  baInit.textContent  = '—';
       if (baFinal) baFinal.textContent = '—';
       metrics.innerHTML = '';
-      if (ctaWrap) ctaWrap.innerHTML = '';
       return;
     }
 
@@ -1005,22 +1032,6 @@ showAuthFull() {
       elm.style.animationDelay = `${i * 45}ms`;
       elm.classList.add('mi-stagger-in');
     });
-
-    if (ctaWrap) {
-      if (State.sveHasCritical) {
-        ctaWrap.className = 'q-final-cta q-final-cta-blocked';
-        ctaWrap.innerHTML = `
-          <div class="q-final-txt"><strong style="color:var(--red)">⚠ Exportación bloqueada</strong><span>Todavía hay errores críticos pendientes — corrígelos antes de continuar.</span></div>
-          <button class="btn btn-primary" id="qBtnGoFix">Volver a Correcciones →</button>`;
-        document.getElementById('qBtnGoFix')?.addEventListener('click', () => document.querySelector('.step[data-goto="fix"]')?.click());
-      } else {
-        ctaWrap.className = 'q-final-cta';
-        ctaWrap.innerHTML = `
-          <div class="q-final-txt"><strong>✓ Listo para exportar</strong><span>Sin errores críticos pendientes — el archivo final refleja ${total} ruta${total!==1?'s':''}.</span></div>
-          <button class="btn btn-amber" id="qBtnGoExport">Continuar a Exportación →</button>`;
-        document.getElementById('qBtnGoExport')?.addEventListener('click', () => document.querySelector('.step[data-goto="export"]')?.click());
-      }
-    }
   },
 
   // ═══════════════════════════════════════════════════════════════
@@ -1522,7 +1533,8 @@ showAuthFull() {
 
     if (icon) { icon.style.background = ''; icon.textContent = '⬇'; }
     title.textContent = 'Todo listo para exportar';
-    sub.textContent = `${total} ruta${total!==1?'s':''} · calidad ${State.sveLastQuality}%` +
+    // (nov-2026) La calidad ya se ve en grande arriba (hero) — no se repite aquí.
+    sub.textContent = `${total} ruta${total!==1?'s':''}` +
       (State.sveHasWarnings ? ' · con advertencias pendientes (no bloquean).' : ' · sin errores críticos pendientes.') +
       ' Se generará el Excel unificado y quedará guardado en el historial.';
   },
@@ -2030,6 +2042,7 @@ showAuthFull() {
     // está borrando, se limpia junto con el resto del State.
     Autosave.clear();
     State.pdfData  = new Map();
+    State.pdfSinDatos = new Map();
     State.xlsData  = null;
     State.xlsSource = null;
     State.xlsLabel  = '';
@@ -2053,7 +2066,7 @@ showAuthFull() {
     State.sveLastQuality = 100;
     State.captureStartedAt = null;
 
-    UI.setSourceStatus('pdf',  false, 'Arrastra o haz clic', 'Todos los archivos del día a la vez');
+    UI.setSourceStatus('pdf',  false, 'Esperando carpeta', 'Selecciona o arrastra la carpeta completa — ida y retorno se separan solos');
     UI.setSourceStatus('xls',  false, 'Arrastra o haz clic', UI.xlsCardText(State.mode).sub);
     UI.setSourceStatus('wtms', false, 'Arrastra o haz clic', 'Archivo .csv');
     UI.setSourceStatus('montos', false, 'Arrastra o haz clic', 'Reporte de mainframe (monto por factura)');
