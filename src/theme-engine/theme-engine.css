@@ -2,8 +2,14 @@
  * theme-engine/theme-engine.css
  * Dynamic Experience — hoja de estilos del Theme Engine.
  *
- * REGLA DURA: este archivo SOLO consume variables --t-*/--on-accent que
- * escribe theme-engine.js (o el puente --brand-accent en index.html).
+ * REGLA DURA: este archivo SOLO consume las variables --t-(algo) y
+ * --on-accent que escribe theme-engine.js (o el puente --brand-accent
+ * en index.html).
+ * OJO (nov-2026): nunca escribas asterisco+diagonal dentro de un
+ * comentario (como en "--t-" seguido de esos dos). Cierra el comentario
+ * antes de tiempo y, con un paréntesis suelto detrás, el navegador
+ * descartaba ESTA HOJA COMPLETA (0 reglas). Lo vigila
+ * tools/e2e_theme_engine.py.
  * Nunca declara un color de marca fijo aquí — eso vive en cada tema
  * (src/theme-engine/themes/*.js) — y JAMÁS toca los colores semánticos
  * (--green/--amber/--red/--blue de index.html seguirán significando
@@ -46,19 +52,19 @@
 
 /* Iconos del encabezado (junto a .tb-user, ver index.html) */
 .tb-ornament {
-  position: relative;
   height: 20px;
   min-width: 20px;
-  display: flex;
+  /* Grid de una celda: todas las capas se enciman (crossfade) y el host
+     toma el ancho de la más ancha. Con position:absolute el host medía
+     20px y los ornamentos de 2-3 emoji se partían en renglones. */
+  display: grid;
   align-items: center;
   flex-shrink: 0;
   color: var(--brand-accent);
 }
 .tb-orn-layer {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
+  grid-area: 1 / 1;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -66,7 +72,6 @@
   transition: opacity .6s ease;
   pointer-events: none;
 }
-.tb-orn-layer svg { display: block; flex-shrink: 0; }
 
 /* ══ Fase 3 — Partículas (ambient/particles.js) ══
    Un <span> por partícula, posición/tamaño/color fijados inline por
@@ -168,8 +173,8 @@ html[data-int="2"][data-theme="dark"] .screen-title {
 html[data-int="2"] #ambientStrip { filter: drop-shadow(0 3px 6px rgba(0,0,0,.25)); }
 
 html[data-int="2"] .tb-ornament { height: 22px; min-width: 22px; }
-html[data-int="2"] .tb-orn-layer svg {
-  width: 22px; height: 22px;
+html[data-int="2"] .tb-ornament .tb-orn-layer {
+  font-size: 17px; /* emoji (oct-2026): antes width/height de un svg que ya no existe */
   filter: drop-shadow(0 0 4px var(--brand-accent));
 }
 
@@ -242,6 +247,27 @@ html[data-int="2"][data-theme="dark"] .btn-primary {
 }
 #authBox { position: relative; z-index: 1; }
 
+/* Botón principal del login (Ingresar / Continuar). Usaba var(--navy),
+   que esta vitrina redefine a #05070A: quedaba negro sobre la caja
+   #0A0D12 (contraste de forma ~1.1:1, WCAG 1.4.11 pide 3:1). Ahora lleva
+   el acento del tema y su texto automático (--on-accent, elegido por
+   luminancia en theme-engine.js). :not(.auth-success) para no tapar el
+   verde de "sesión iniciada" de index.html (este selector le gana en
+   especificidad). */
+#authBox .modal-btn:not(.auth-success) {
+  background: var(--brand-accent);
+  color: var(--on-accent, #1A0F00);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--brand-accent) 70%, transparent);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+/* Hover SIN cambiar el color: --on-accent se calcula para el acento
+   base, y oscurecerlo bajaba el texto de AA en feb (3.8) y sep (4.2). */
+#authBox .modal-btn:not(.auth-success):hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -6px color-mix(in srgb, var(--brand-accent) 85%, transparent);
+}
+#authBox .modal-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
 /* Aura que respira detrás de la tarjeta — a diferencia de .t-glow (que
    vive en una esquina), esta cubre el centro de toda la pantalla; por
    eso no reutiliza esa clase, el efecto buscado es distinto. */
@@ -258,18 +284,24 @@ html[data-int="2"][data-theme="dark"] .btn-primary {
 /* Ornamento gigante — MISMO renderOrnaments() del topbar, reescalado
    por CSS a un tamaño de vitrina y corrido del centro exacto (donde
    quedaría tapado por #authBox) hacia la esquina superior derecha. */
-.auth-ornament { color: var(--t-accent, #F5A623); }
+.auth-ornament { color: var(--t-accent, #F5A623); overflow: hidden; }
 .auth-ornament .tb-orn-layer {
   position: absolute;
-  top: 50%; left: 50%;
-  transform: translate(-50%, -50%) translate(16vw, -14vh);
-  display: flex; align-items: center; justify-content: center;
+  /* Anclado al borde derecho de #authBox (.modal-box mide 400px en
+     index.html → 50% + 200px) + 24px de aire, en vez de un vw que en
+     pantallas angostas lo metía debajo de la caja. */
+  top: 50%; left: calc(50% + 200px + 24px);
+  transform: translateY(-50%) translateY(-16vh);
+  display: flex; align-items: center;
   opacity: 0;
   transition: opacity .8s ease;
-}
-.auth-ornament .tb-orn-layer svg {
-  width: 46vmin; height: 46vmin; max-width: 360px; max-height: 360px;
-  filter: drop-shadow(0 0 48px currentColor);
+  /* Desde la migración a emoji (oct-2026) el ornamento es TEXTO: el
+     tamaño de vitrina va en font-size (antes width/height de un svg,
+     que ya no existía y dejaba el emoji en 13px). Se reparte entre los
+     --orn-n glifos (ornaments.js): 1, 2 o 3 emoji ocupan el mismo ancho. */
+  font-size: calc(min(38vmin, 300px) / var(--orn-n, 1));
+  line-height: 1;
+  filter: drop-shadow(0 0 48px var(--t-accent, #F5A623));
 }
 
 /* La tira decorativa recorre el borde inferior en vez del filo del
@@ -300,7 +332,7 @@ html[data-int="2"][data-theme="dark"] .btn-primary {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #authOverlay::before, #authBox .modal-logo-mark, .auth-ornament .tb-orn-layer {
+  #authOverlay::before, #authBox .modal-logo-mark, .auth-ornament .tb-orn-layer, #authBox .modal-btn {
     animation: none !important;
     transition: none !important;
   }

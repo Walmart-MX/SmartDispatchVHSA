@@ -28,7 +28,10 @@ export const ORNAMENTS = {
   flower5: String.fromCodePoint(127800),           // cherry blossom
   flower6: String.fromCodePoint(127800),           // cherry blossom (mismo glifo -- el conteo de petalos no se puede expresar en emoji)
   sun:     String.fromCodePoint(9728),             // sol
-  flag:    String.fromCodePoint(127474, 127485),   // bandera de Mexico (regional indicators M+X) -- antes: 3 circulos verde/blanco/rojo
+  // Tres circulos verde/blanco/rojo (igual que el mockup). NO usar la
+  // bandera emoji (indicadores regionales M+X): Windows no dibuja
+  // banderas y mostraba las letras "MX" en el topbar (nov-2026).
+  flag:    String.fromCodePoint(128994, 9898, 128308),
   moon:    String.fromCodePoint(127769),           // luna creciente
   star:    String.fromCodePoint(11088),            // estrella
   'cempasuchil-calavera': String.fromCodePoint(128128) + String.fromCodePoint(127800), // calavera + flor -- antes: flor de 8 petalos + craneo SVG
@@ -53,6 +56,10 @@ export function renderOrnaments(host, entries, byId) {
       layer.className = 'tb-orn-layer';
       layer.dataset.themeId = id;
       layer.textContent = ORNAMENTS[key];
+      // Cantidad de glifos: el login reparte su tamaño de vitrina entre
+      // ellos (theme-engine.css, .auth-ornament) para que 1, 2 o 3 emoji
+      // ocupen el mismo ancho y ninguno quede escondido tras #authBox.
+      layer.style.setProperty('--orn-n', String(Array.from(ORNAMENTS[key]).length));
       host.appendChild(layer);
     }
     layer.style.opacity = String(weight);
