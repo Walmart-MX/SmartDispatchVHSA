@@ -5,9 +5,9 @@
  *
  * DE DÓNDE SALEN (por fuente, en este orden):
  *   1. CARPETA que el usuario eligió una vez en "Mis carpetas" (folders/, sin instalar nada)
- *      — solo ruteo, status y PDFs.
- *   2. BRIDGE (bridge-client.js), opcional — el único que alcanza facturación (EMAIL_PROD)
- *      y el WTMS de Descargas, que el navegador no puede explorar.
+ *      — ruteo, status, PDFs y facturación (esta última la deja bridge/Copiar-Facturacion.ps1).
+ *   2. BRIDGE (bridge-client.js), opcional y en retirada — solo para quien aún lo use; el
+ *      único que alcanza el WTMS de Descargas, que el navegador no puede explorar.
  *   3. Nada: la fila dice que se arrastre a mano.
  * Los dos proveedores tienen la misma forma: find(kind, iso) → {found, folder, files:File[]}.
  *
@@ -29,15 +29,15 @@ const SOURCES = [
     missing: 'No hay LoadPreview_*.csv de ese día en Descargas — descárgalo de WTMS y arrástralo a su tarjeta (es lo único manual).' },
   { kind: 'pdfs',        loader: 'pdf',    label: 'PDFs de cargas' },
   { kind: 'facturacion', loader: 'montos', label: 'Reporte de Facturación',
-    missing: 'Aún no llega el reporte de las 21:00 a EMAIL_PROD.' },
+    missing: 'Aún no hay reporte de ese día: llega a las 21:00. Si ya llegó, ejecuta «Copiar facturacion ahora.cmd» (carpeta bridge) o arrástralo.' },
 ];
 /** Lo que dice la fila cuando ninguna fuente puede buscar ese archivo. */
 const NO_SOURCE = {
   ruteo:       'Elige su carpeta en «Mis carpetas» (una sola vez) o arrástralo a su tarjeta.',
   status:      'Elige su carpeta en «Mis carpetas» (una sola vez) o arrástralo a su tarjeta.',
   pdfs:        'Elige su carpeta en «Mis carpetas» (una sola vez) o arrástralos a su tarjeta.',
-  wtms:        'Arrástralo a su tarjeta (solo el Bridge opcional lo busca en Descargas).',
-  facturacion: 'Arrástralo a su tarjeta (solo el Bridge opcional alcanza EMAIL_PROD).',
+  wtms:        'Arrástralo a su tarjeta: es lo único que se arrastra (descárgalo de WTMS).',
+  facturacion: 'Elige su carpeta en «Mis carpetas» (la que llena la copia automática de facturación) o arrástralo a su tarjeta.',
 };
 const ICONS = { wait: '\u00B7', run: '\u2026', ok: '\u2713', miss: '\u2013', err: '\u2717' };
 
@@ -141,12 +141,17 @@ async function loadDay() {
       return;
     }
     let loaded = 0;
+    let needManual = false;   // alguna fuente (salvo el WTMS, que siempre es manual) no se pudo cargar sola
     for (const source of SOURCES) {
       const provider = folders.has(source.kind) ? folders : bridge?.provider;
-      if (provider) loaded += (await loadSource(provider, source, fecha)) ? 1 : 0;
+      let ok = false;
+      if (provider) ok = await loadSource(provider, source, fecha);
       else if (bridge?.error) setRow(source.kind, 'err', bridge.error.message);
       else setRow(source.kind, 'miss', NO_SOURCE[source.kind]);
+      loaded += ok ? 1 : 0;
+      if (!ok && source.kind !== 'wtms') needManual = true;
     }
+    if (needManual) $('manualSources').open = true;   // que la carga manual quede a la vista, no plegada
     if (bridge?.error) {
       showMessage(bridge.error.message, 'err');
       if (bridge.error.code === 'token') $('bridgeSetup').open = true;
@@ -178,13 +183,14 @@ export const BridgePanel = {
     // El emparejamiento ya se guardó al arrancar la app (init en core/app.js, antes del login).
     const paired = pairedThisLoad();
     if (!$('bridgeCard')) return;
-    renderRows();
+    // La lista de fuentes aparece al CARGAR (loadDay); antes sería ruido que repite «Mis carpetas».
     $('bridgeDate').value = fechaISO(defaultDate());
     $('bridgePort').value = loadConfig()?.port || DEFAULT_PORT;
     if (loadConfig()) $('bridgeSetupSummary').textContent = 'Bridge conectado (cambiar token)';
     if (paired) showMessage('Bridge conectado automáticamente. Ya puedes cargar el día.', 'ok');
     $('btnBridgeLoad').addEventListener('click', loadDay);
     $('btnBridgeSave').addEventListener('click', saveSetup);
-    FolderPanel.wire();
+    // Al elegir una carpeta, lo que dijo el último intento («elige tus carpetas», filas viejas) ya no aplica.
+    FolderPanel.wire({ onChange: () => { showMessage(''); $('bridgeList').innerHTML = ''; } });
   },
 };

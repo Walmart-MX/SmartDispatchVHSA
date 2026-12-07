@@ -11,6 +11,8 @@
  *   ruteo  : la que contiene las carpetas de mes ("12 DICIEMBRE") con "RUTEO dd-mm-aaaa.xlsx"
  *   status : la que contiene "12 STATUS ... DICIEMBRE 2026.xlsm"
  *   pdfs   : la que contiene las carpetas "SW 49" (cada una con "dd-mm-aaaa\*.pdf")
+ *   facturacion : la que llena bridge/Copiar-Facturacion.ps1 con "FACTURACION dd-mm-aaaa.txt"
+ *                 (el navegador no puede explorar EMAIL_PROD: ~218 mil archivos; ese script si)
  */
 const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO',
                'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
@@ -74,9 +76,15 @@ async function findPdfs(root, p) {
   return result(root.name, []);
 }
 
-const FINDERS = { ruteo: findRuteo, status: findStatus, pdfs: findPdfs };
+async function findFacturacion(root, p) {
+  // Nombre que deja Copiar-Facturacion.ps1; el contenido lo valida el procesador de la app.
+  const accept = new RegExp(`^FACTURACION ${p.dd}-${p.mm}-${p.yyyy}\.txt$`, 'i');
+  return result(root.name, newest(await filesIn(root, accept)));
+}
 
-/** Tipos de fuente que se pueden buscar en una carpeta (ruteo, status, pdfs). */
+const FINDERS = { ruteo: findRuteo, status: findStatus, pdfs: findPdfs, facturacion: findFacturacion };
+
+/** Tipos de fuente que se pueden buscar en una carpeta (ruteo, status, pdfs, facturacion). */
 export const FOLDER_KINDS = Object.keys(FINDERS);
 
 /**
