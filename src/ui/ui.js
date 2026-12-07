@@ -400,6 +400,8 @@ showAuthFull() {
     UI._showAuthView('authFormProfile');
     document.getElementById('authProfileDisplay').value = prefill.displayName;
     document.getElementById('authProfileCapture').value = prefill.captureName;
+    // Leyenda solo cuando los datos vienen del directorio corporativo (ver corporateProfile()).
+    document.getElementById('authProfileSource').hidden = !prefill.fromDirectory;
     document.getElementById('authProfileNewPassword').value = '';
     document.getElementById('authProfileError').textContent = '';
   },

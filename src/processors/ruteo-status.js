@@ -12,6 +12,10 @@
  * horas como fracción de día) — quien lee el libro es excel.js.
  *
  * REGLAS (extraídas del VBA, no supuestas):
+ *   - Una RUTA nueva la abre isRouteHeader() (ver su nota): ID numérico válido
+ *     (utils/route-id.js), datos de ruta (seteo / TIF-FITO / CONGE-REFRI) y fila
+ *     anterior sin entrega. "CONGELADO", "RESP", unidades y precintos en la columna
+ *     RUTA son anotaciones: NUNCA parten una ruta (caso 2116 del 06-12-2026).
  *   - Datos de RUTA (cortina, unidad, setéo, horas, T.E/T.R, TIF/FITO)
  *     viven SOLO en la fila-encabezado y se repiten en cada entrega.
  *   - Entrega = fila con DETTE numérico y CAJAS que empieza con número
@@ -49,6 +53,7 @@
 import { stripAccents } from '../utils/format.js';
 import { operativeDateTime } from '../utils/date.js';
 import { colLetter } from '../utils/sheet.js';
+import { isRouteId } from '../utils/route-id.js';
 import { RUTEO_COLS as C } from '../core/constants.js';
 
 const norm = h => String(h ?? '').toUpperCase().replace(/[.\s]/g, '');
@@ -122,25 +127,71 @@ function hubMarker(v) {
   return /^DESCO\s+\S/.test(s) || s === 'FRIALSA' ? s : null;
 }
 
-/** Agrupa las filas en rutas: [{ head, next, body, hub }]. @private */
+/** Entrega = fila con DETTE numérico y CAJAS que empieza con número. Única definición. */
+const isEntrega = r => isNum(r[C.DETTE]) && isCajas(r[C.CAJAS]);
+
+/** Columnas que SOLO la fila-encabezado de una ruta real trae llenas (seteo y tipo de carga). */
+const ROUTE_EVIDENCE = [C.SETEO, C['TIF/FITO'], C['CONGE/REFRI']];
+
+/**
+ * ¿La fila `r` abre una ruta nueva? (blindaje dic-2026, caso real 2116 del 06-12)
+ *
+ * Parecer encabezado (CORTINA llena, o ruta válida + CONGE/REFRI) NO basta: en
+ * la 2116 la fila "CONGELADO" traía un número suelto en CORTINA y partía la
+ * ruta en dos. Se exige además una de dos:
+ *   - encabezado COMPLETO: ID válido (utils/route-id.js) + datos de ruta
+ *     (seteo / TIF-FITO / CONGE-REFRI), o
+ *   - SEPARACIÓN — la fila anterior no es una entrega (en blanco o con notas tipo
+ *     "40FT" / "ENTREGA A TIENDA"; las rutas reales siempre vienen separadas) — y
+ *     al menos ID válido o datos de ruta. Así una ruta con el ID mal escrito
+ *     SIGUE saliendo (como "Ruta sin PDF"): un humano debe corregirla.
+ * Lo demás son anotaciones en medio de una ruta y NO la parten.
+ * @private
+ */
+function isRouteHeader(r, prevRow) {
+  const validId = isRouteId(r[C.RUTA]);
+  const looksLikeHeader = has(r[C.CORTINA]) || (validId && has(r[C['CONGE/REFRI']]));
+  if (!looksLikeHeader) return false;
+  const evidence = ROUTE_EVIDENCE.some(col => has(r[col]));
+  if (validId && evidence) return true;
+  const separated = !prevRow || !isEntrega(prevRow);
+  return separated && (validId || evidence);
+}
+
+/**
+ * Agrupa las filas en rutas: { groups: [{ head, next, body, hub }], avisos }.
+ *  - Fila con CORTINA que NO es encabezado → se queda en la ruta anterior (la más
+ *    cercana) y se avisa.
+ *  - Entregas ANTES de la primera ruta (antes se descartaban sin avisar) → se
+ *    unen a la primera ruta (la más cercana) y se avisa.
+ * @private
+ */
 function groupRoutes(grid, headerIdx) {
-  const isHeader = r => has(r[C.CORTINA]) || (isNum(r[C.RUTA]) && String(r[C.RUTA]).length === 4 && has(r[C['CONGE/REFRI']]));
   const groups = [];
+  const avisos = [];
+  let lead = [];                        // filas previas a la primera ruta
   let cur = null;
   for (let i = headerIdx + 1; i < grid.length; i++) {
     const r = grid[i];
-    if (isHeader(r)) groups.push(cur = { head: r, next: grid[i + 1], body: [], hub: null });
-    if (!cur) continue;
-    cur.body.push(r);
-    cur.hub ||= hubMarker(r[C.RUTA]) || hubMarker(r[C.DETTE]);
+    if (isRouteHeader(r, grid[i - 1])) {
+      const huerfanas = lead.filter(isEntrega).length;
+      if (huerfanas) avisos.push(`${huerfanas} entregas sin ruta (antes de la ${r[C.RUTA]}) se unieron a la ruta ${r[C.RUTA]}`);
+      groups.push(cur = { head: r, next: grid[i + 1], body: lead, hub: null });
+      lead = [];
+    } else if (has(r[C.CORTINA])) {
+      avisos.push(`fila ${i + 1} («${String(r[C.RUTA] ?? '').trim()}») no es una ruta${cur ? `: se unió a la ruta ${cur.head[C.RUTA]}` : ''}`);
+    }
+    (cur ? cur.body : lead).push(r);
   }
-  return groups;
+  for (const g of groups) g.hub = g.body.map(r => hubMarker(r[C.RUTA]) || hubMarker(r[C.DETTE])).find(Boolean) || null;
+  return { groups, avisos };
 }
 
 /**
  * @param {Array<Array>} grid   matriz de la hoja alineada a la columna A (incluye encabezado)
  * @param {{fecha: Date}} opts
- * @returns {{rows: Array<object>, rutas: number, warnings: string[]}} warnings = títulos cambiados
+ * @returns {{rows: Array<object>, rutas: number, warnings: string[], avisos: string[]}}
+ *   warnings = títulos cambiados; avisos = filas que NO se tomaron como ruta (ver groupRoutes)
  * @throws {Error} si el encabezado no es el formato crudo
  */
 export function flattenRuteoStatus(grid, { fecha }) {
@@ -150,7 +201,7 @@ export function flattenRuteoStatus(grid, { fecha }) {
 
   const fechaDMY = { dd: fecha.getDate(), mm: fecha.getMonth() + 1, yyyy: fecha.getFullYear() };
   const out = [];
-  const groups = groupRoutes(grid, headerIdx);
+  const { groups, avisos } = groupRoutes(grid, headerIdx);
 
   for (const g of groups) {
     const h = g.head;
@@ -173,7 +224,7 @@ export function flattenRuteoStatus(grid, { fecha }) {
       CASETA: adjustedTime(fecha, h[C.CASETA]),
       'TIF/FITO': tifFito
     };
-    const entregas = g.body.filter(r => isNum(r[C.DETTE]) && isCajas(r[C.CAJAS]));
+    const entregas = g.body.filter(isEntrega);
     entregas.forEach((r, i) => {
       out.push({
         FECHA: new Date(fecha), DETTE: r[C.DETTE], CAJAS: r[C.CAJAS],
@@ -182,5 +233,5 @@ export function flattenRuteoStatus(grid, { fecha }) {
       });
     });
   }
-  return { rows: out, rutas: groups.length, warnings };
+  return { rows: out, rutas: groups.length, warnings, avisos };
 }

@@ -76,13 +76,16 @@ function readStatusWorkbook(buf, sheetName, fileName) {
   const wb   = XLSX.read(buf, { type: 'array' });
   const grid = gridFromA1(wb.Sheets[sheetName]);   // columnas FIJAS: el índice 0 tiene que ser la A
   const { date, fromName } = resolveFecha(fileName);
-  const { rows, warnings } = flattenRuteoStatus(grid, { fecha: date });
+  const { rows, warnings, avisos } = flattenRuteoStatus(grid, { fecha: date });
   if (!rows.length) {
     throw new Error('El ESTATUS RUTAS no trae entregas (filas con DETTE y CAJAS) — verifica el archivo.');
   }
   // Título cambiado = se usó la columna por posición igual; solo se avisa.
   if (warnings.length) console.warn('[Ruteo] títulos distintos (se leyeron por posición):', warnings);
-  const aviso = warnings.length ? ` · \u26A0 título distinto en ${warnings.map(w => w.split(' ')[0]).join(', ')} (leído por posición)` : '';
+  // Filas con CORTINA que NO eran una ruta (anotaciones como "CONGELADO") se unieron a la ruta anterior.
+  if (avisos.length) console.warn('[Ruteo] filas que no son ruta (unidas a la ruta más cercana):', avisos);
+  const aviso = (warnings.length ? ` · \u26A0 título distinto en ${warnings.map(w => w.split(' ')[0]).join(', ')} (leído por posición)` : '')
+    + (avisos.length ? ` · \u26A0 ${avisos.length} fila(s) no eran ruta y se unieron a la ruta más cercana: ${avisos.slice(0, 2).join('; ')}${avisos.length > 2 ? '…' : ''}` : '');
   const p = n => String(n).padStart(2, '0');
   const fechaTxt = `${p(date.getDate())}/${p(date.getMonth() + 1)}/${date.getFullYear()}${fromName ? '' : ' (hoy)'}`;
   return { rows, factData: null, ruteoName: sheetName, factSheetLabel: `ESTATUS RUTAS · ${fechaTxt}${aviso}` };

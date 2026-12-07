@@ -185,6 +185,7 @@ import { UI, _setEvents } from '../ui/ui.js';
 import { Events } from '../events/events.js';
 import { DespachoPanel } from '../features/despacho-panel.js';
 import { BridgePanel } from '../features/bridge/bridge-panel.js';
+import { corporateProfile, pairFromUrl } from '../features/bridge/bridge-client.js';
 import { EditSystem, _setRoutePicker } from '../editing/edit-system.js';
 import { WarnModal, _setEvents as _setWarnModalEvents } from '../editing/warn-modal.js';
 import { RoutePicker } from '../editing/route-picker.js';
@@ -322,7 +323,14 @@ function handleSessionExpired() {
 
 async function afterLoginSuccess(result) {
   if (result.isFirstLogin) {
-    UI.showAuthProfile({ displayName: result.user.displayName, captureName: result.user.captureName });
+    // Primer inicio prellenado: si el Bridge corre con ESTA misma cuenta, el nombre y la captura
+    // salen del directorio corporativo (null = como siempre, con lo que tecleó el admin).
+    const corp = await corporateProfile(result.user.username);
+    UI.showAuthProfile({
+      displayName: corp?.displayName ?? result.user.displayName,
+      captureName: corp?.captureName ?? result.user.captureName,
+      fromDirectory: !!corp
+    });
     return;
   }
   _pendingFirstLoginPassword = null;
@@ -479,6 +487,10 @@ export async function init() {
   _setWarnModalEvents(Events);
 
   UI.applyTheme(State.theme);
+
+  // Bridge: si lo abrió su enlace de emparejamiento, el token se guarda YA — antes del login, porque
+  // el primer inicio lo usa para prellenar el perfil (BridgePanel.wire corre hasta después de entrar).
+  pairFromUrl();
 
   // Dynamic Experience — arranca el Theme Engine AQUÍ, antes de mostrar
   // cualquier vista de auth. Hasta ahora vivía en continueInit() (ver

@@ -12,7 +12,7 @@
  * DespachoPanel.wire).
  */
 import { Motion } from '../../theme-engine/motion.js';
-import { BridgeError, DEFAULT_PORT, loadConfig, saveConfig, fechaISO, ping, find, download } from './bridge-client.js';
+import { BridgeError, DEFAULT_PORT, loadConfig, saveConfig, pairedThisLoad, fechaISO, ping, find, download } from './bridge-client.js';
 
 /** Orden de carga: el ruteo va antes que el status (el status elige su hoja por la fecha del ruteo). */
 const SOURCES = [
@@ -84,7 +84,7 @@ async function loadSource(cfg, source, fecha) {
 async function loadDay() {
   if (_busy) return;
   const cfg = loadConfig();
-  if (!cfg) { $('bridgeSetup').open = true; showMessage('Primero conecta el Bridge: pega su token abajo.'); return; }
+  if (!cfg) { $('bridgeSetup').open = true; showMessage('Aún no hay conexión con el Bridge: ábrelo con «Iniciar SmartDispatch Bridge.cmd» (abre esta página ya conectada). Respaldo: pega su token abajo.'); return; }
   const fecha = $('bridgeDate').value;
   if (!fecha) { showMessage('Elige el día.'); return; }
 
@@ -94,7 +94,7 @@ async function loadDay() {
   renderRows();
   try {
     const hello = await ping(cfg);
-    if (!hello.tokenOk) throw new BridgeError('token', 'El Bridge rechazó el token: copia el que aparece en su configuración.');
+    if (!hello.tokenOk) throw new BridgeError('token', 'El Bridge rechazó el token. Cierra «Iniciar SmartDispatch Bridge.cmd» y ábrelo de nuevo: abre esta página ya reconectada (o pega el token a mano).');
     let loaded = 0;
     for (const source of SOURCES) loaded += (await loadSource(cfg, source, fecha)) ? 1 : 0;
     Motion.toast(`${loaded} de ${SOURCES.length} fuentes cargadas desde OneDrive.`, loaded === SOURCES.length ? 'ok' : 'info');
@@ -122,11 +122,14 @@ export const BridgePanel = {
   /** loaders: { xls, desp, wtms, pdf, montos } — cada uno recibe un arreglo de File. */
   wire(loaders) {
     _loaders = loaders;
+    // El emparejamiento ya se guardó al arrancar la app (init en core/app.js, antes del login).
+    const paired = pairedThisLoad();
     if (!$('bridgeCard')) return;
     renderRows();
     $('bridgeDate').value = fechaISO(defaultDate());
     $('bridgePort').value = loadConfig()?.port || DEFAULT_PORT;
     if (loadConfig()) $('bridgeSetupSummary').textContent = 'Bridge conectado (cambiar token)';
+    if (paired) showMessage('Bridge conectado automáticamente. Ya puedes cargar el día.', 'ok');
     $('btnBridgeLoad').addEventListener('click', loadDay);
     $('btnBridgeSave').addEventListener('click', saveSetup);
   },
