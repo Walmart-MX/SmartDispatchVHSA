@@ -15,11 +15,21 @@
     GET /v1/find?kind=K&fecha=YYYY-MM-DD       -> { kind, fecha, found, folder, files[], ms }
         K = ruteo | status | pdfs | facturacion | wtms
     GET /v1/file?kind=K&fecha=F&name=NOMBRE    -> bytes del archivo (find primero)
+    GET /v1/whoami                             -> { username, givenName, surname }
+        La cuenta de Windows que corre el Bridge + su nombre en el directorio corporativo
+        (AD). Solo para PRELLENAR el primer inicio de sesion en la app; sin AD/VPN los
+        nombres vienen vacios y la app sigue como siempre.
 
   Uso: doble clic a "Iniciar SmartDispatch Bridge.cmd". Primera vez: crea
-  sd-bridge.config.json (con tu token, que tambien copia al portapapeles).
+  sd-bridge.config.json (con el token) y ABRE SmartDispatch en Edge ya emparejado:
+  el token viaja en el #fragmento de la URL (nunca sale de este equipo) y la app lo
+  guarda sola. Nadie copia ni pega nada.
+
+  Parametros:
+    -NoBrowser  no abre Edge (pruebas automaticas)
+    -PrintUrl   imprime el enlace de emparejamiento y sale (respaldo si Edge no abre)
 #>
-param([string]$ConfigPath = '')
+param([string]$ConfigPath = '', [switch]$NoBrowser, [switch]$PrintUrl)
 
 $ErrorActionPreference = 'Stop'
 $script:Version = '1.0'
@@ -32,6 +42,8 @@ $script:FactMem = @{}   # fecha -> FileInfo del reporte de facturacion ya identi
 
 # Origenes web que pueden hablar con el Bridge (CORS): la app publicada en GitHub Pages.
 $script:DefaultOrigins = @('https://walmart-mx.github.io')
+# Donde vive la app: la abre el Bridge al iniciar, ya emparejada (ver Get-PairingUrl).
+$script:DefaultAppUrl  = 'https://walmart-mx.github.io/SmartDispatchVHSA/'
 
 # Facturacion: el reporte de las 21:00 pesa MB; los demas correos de EMAIL_PROD no.
 $script:FactMinBytes = 100KB
@@ -58,6 +70,7 @@ function New-DefaultConfig {
   return [ordered]@{
     port  = 47615
     token = (New-Token)
+    appUrl = $script:DefaultAppUrl
     allowedOrigins = @($script:DefaultOrigins)
     roots = [ordered]@{
       ruteos      = Join-Path $tp 'RUTEOS'
@@ -74,9 +87,25 @@ function Read-Config {
     $cfg = New-DefaultConfig
     $cfg | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $ConfigPath -Encoding UTF8
     Write-Log "Config creada: $ConfigPath"
-    try { Set-Clipboard -Value $cfg.token; Write-Log 'Tu TOKEN ya esta en el portapapeles: pegalo en SmartDispatch (Conectar).' } catch { }
   }
   return (Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json)
+}
+
+# Enlace que empareja la app con ESTE Bridge: el token va en el #fragmento, que el navegador
+# jamas envia por red (ni a GitHub Pages) y la app borra de la URL al leerlo (bridge-client.js).
+function Get-PairingUrl($cfg) {
+  $base = if ($cfg.appUrl) { [string]$cfg.appUrl } else { $script:DefaultAppUrl }
+  return ('{0}#sdbridge={1}:{2}' -f $base.Split('#')[0], $cfg.port, $cfg.token)
+}
+
+function Open-App($cfg) {
+  $url = Get-PairingUrl $cfg
+  Write-Log 'Abriendo SmartDispatch ya emparejado con este Bridge...'
+  try { Start-Process 'msedge' -ArgumentList $url }
+  catch {
+    try { Start-Process $url }   # sin Edge: el navegador predeterminado
+    catch { Write-Log 'No pude abrir el navegador. Ejecuta el .ps1 con -PrintUrl y abre ese enlace.' }
+  }
 }
 
 # ------------------------------------------------------------ utilidades
@@ -257,6 +286,29 @@ function Invoke-Find($req, $res, $cfg) {
   Send-Json $res 200 @{ kind = $kind; fecha = $fecha; found = ($rows.Count -gt 0); folder = $found.folder; files = $rows; ms = $clock.ElapsedMilliseconds }
 }
 
+# Quien corre el Bridge: la cuenta de Windows y su nombre en el directorio corporativo (AD).
+# Es lo MINIMO para prellenar el primer inicio (nombre y captura): no se expone correo, puesto
+# ni nada mas. Sin red corporativa/VPN la consulta falla en silencio (3 s maximo) y solo
+# viaja el usuario.
+function Get-WhoAmI {
+  $user = [string]$env:USERNAME
+  $who = @{ username = $user; givenName = ''; surname = '' }
+  try {
+    # Escapa el filtro LDAP (RFC 4515): el usuario nunca debe poder alterar la consulta.
+    $safe = $user -replace '\\','\5c' -replace '\*','\2a' -replace '\(','\28' -replace '\)','\29'
+    $s = [adsisearcher]"(&(objectCategory=person)(objectClass=user)(samaccountname=$safe))"
+    $s.ServerTimeLimit = [TimeSpan]::FromSeconds(3)
+    $s.ClientTimeout   = [TimeSpan]::FromSeconds(3)
+    $s.PropertiesToLoad.AddRange(@('givenname', 'sn'))
+    $found = $s.FindOne()
+    if ($found) {
+      $who.givenName = [string]$found.Properties['givenname'][0]
+      $who.surname   = [string]$found.Properties['sn'][0]
+    }
+  } catch { Write-Log "whoami: sin directorio ($($_.Exception.Message))" }
+  return $who
+}
+
 function Invoke-File($req, $res) {
   $key = '{0}|{1}|{2}' -f $req.QueryString['kind'], $req.QueryString['fecha'], $req.QueryString['name']
   $path = $script:Served[$key]
@@ -280,17 +332,20 @@ function Invoke-Request($ctx, $cfg) {
   switch ($path) {
     '/v1/find' { Invoke-Find $req $res $cfg }
     '/v1/file' { Invoke-File $req $res }
+    '/v1/whoami' { Send-Json $res 200 (Get-WhoAmI) }
     default    { Send-Json $res 404 @{ error = 'ruta desconocida' } }
   }
 }
 
 function Start-Bridge {
   $cfg = Read-Config
+  if ($PrintUrl) { Write-Output (Get-PairingUrl $cfg); return }
   $listener = New-Object Net.HttpListener
   $listener.Prefixes.Add("http://127.0.0.1:$($cfg.port)/")
   $listener.Start()
   Write-Log "SmartDispatch Bridge $script:Version escuchando en http://127.0.0.1:$($cfg.port)/  (Ctrl+C para salir)"
   Write-Log "Config: $ConfigPath"
+  if (-not $NoBrowser) { Open-App $cfg }
   try {
     while ($listener.IsListening) {
       $pending = $listener.GetContextAsync()
