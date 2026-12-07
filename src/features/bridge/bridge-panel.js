@@ -1,11 +1,17 @@
 /**
  * features/bridge/bridge-panel.js
- * Tarjeta "Cargar el día desde OneDrive" (Preparación). Pide al Bridge
- * (bridge-client.js) los archivos del día y se los entrega a los MISMOS
- * manejadores que usa el arrastre manual — el procesamiento no cambia.
+ * Tarjeta "Cargar el día desde OneDrive" (Preparación). Busca los archivos del día y se
+ * los entrega a los MISMOS manejadores que usa el arrastre manual — el procesamiento no cambia.
  *
- * Solo el reporte WTMS queda a mano (se descarga de WTMS): si no hay un
- * LoadPreview_*.csv de ese día en Descargas, la tarjeta lo dice sin drama.
+ * DE DÓNDE SALEN (por fuente, en este orden):
+ *   1. CARPETA que el usuario eligió una vez en "Mis carpetas" (folders/, sin instalar nada)
+ *      — solo ruteo, status y PDFs.
+ *   2. BRIDGE (bridge-client.js), opcional — el único que alcanza facturación (EMAIL_PROD)
+ *      y el WTMS de Descargas, que el navegador no puede explorar.
+ *   3. Nada: la fila dice que se arrastre a mano.
+ * Los dos proveedores tienen la misma forma: find(kind, iso) → {found, folder, files:File[]}.
+ *
+ * El reporte WTMS siempre se descarga a mano de WTMS; el Bridge solo lo recoge de Descargas.
  *
  * Los manejadores se inyectan en wire() (events.js y despacho-panel.js
  * importan módulos de UI; evitamos importarlos aquí — mismo patrón que
@@ -13,6 +19,7 @@
  */
 import { Motion } from '../../theme-engine/motion.js';
 import { BridgeError, DEFAULT_PORT, loadConfig, saveConfig, pairedThisLoad, fechaISO, ping, find, download } from './bridge-client.js';
+import { FolderPanel } from '../folders/folder-panel.js';
 
 /** Orden de carga: el ruteo va antes que el status (el status elige su hoja por la fecha del ruteo). */
 const SOURCES = [
@@ -24,6 +31,14 @@ const SOURCES = [
   { kind: 'facturacion', loader: 'montos', label: 'Reporte de Facturación',
     missing: 'Aún no llega el reporte de las 21:00 a EMAIL_PROD.' },
 ];
+/** Lo que dice la fila cuando ninguna fuente puede buscar ese archivo. */
+const NO_SOURCE = {
+  ruteo:       'Elige su carpeta en «Mis carpetas» (una sola vez) o arrástralo a su tarjeta.',
+  status:      'Elige su carpeta en «Mis carpetas» (una sola vez) o arrástralo a su tarjeta.',
+  pdfs:        'Elige su carpeta en «Mis carpetas» (una sola vez) o arrástralos a su tarjeta.',
+  wtms:        'Arrástralo a su tarjeta (solo el Bridge opcional lo busca en Descargas).',
+  facturacion: 'Arrástralo a su tarjeta (solo el Bridge opcional alcanza EMAIL_PROD).',
+};
 const ICONS = { wait: '\u00B7', run: '\u2026', ok: '\u2713', miss: '\u2013', err: '\u2717' };
 
 const $ = id => document.getElementById(id);
@@ -62,29 +77,53 @@ function showMessage(text, type = 'warn') {
   box.hidden = !text;
 }
 
-/** Busca y entrega UNA fuente. Devuelve true si cargó algo. */
-async function loadSource(cfg, source, fecha) {
-  setRow(source.kind, 'run', 'buscando…');
-  const found = await find(cfg, source.kind, fecha);
-  if (!found.found) { setRow(source.kind, 'miss', source.missing || 'No encontrado para ese día.'); return false; }
+/** Proveedor del Bridge con la misma forma que el de carpetas (descarga los archivos que find() descubre). */
+function bridgeProvider(cfg) {
+  return {
+    async find(kind, fecha) {
+      const found = await find(cfg, kind, fecha);
+      const files = [];
+      for (const info of found.found ? found.files : []) files.push(await download(cfg, kind, fecha, info.name));
+      return { found: found.found, folder: found.folder, files };
+    },
+  };
+}
 
-  const files = [];
-  for (const [i, info] of found.files.entries()) {
-    if (found.files.length > 1) setRow(source.kind, 'run', `leyendo ${i + 1}/${found.files.length}…`);
-    files.push(await download(cfg, source.kind, fecha, info.name));
+/** Conecta con el Bridge SOLO si hay token guardado. → {provider} | {error} | null (no hay Bridge). */
+async function connectBridge() {
+  const cfg = loadConfig();
+  if (!cfg) return null;
+  try {
+    const hello = await ping(cfg);
+    if (!hello.tokenOk) throw new BridgeError('token', 'El Bridge rechazó el token. Cierra «Iniciar SmartDispatch Bridge.cmd» y ábrelo de nuevo: abre esta página ya reconectada (o pega el token a mano).');
+    return { provider: bridgeProvider(cfg) };
+  } catch (error) { return { error }; }
+}
+
+/** Busca y entrega UNA fuente con `provider`. Devuelve true si cargó algo; nunca lanza (la fila lo cuenta). */
+async function loadSource(provider, source, fecha) {
+  setRow(source.kind, 'run', 'buscando…');
+  try {
+    const found = await provider.find(source.kind, fecha);
+    if (!found.found) {
+      setRow(source.kind, 'miss', source.missing
+        || `No encontrado para ese día en «${found.folder}». Si cambió el año o la carpeta, elígela de nuevo en «Mis carpetas».`);
+      return false;
+    }
+    const [first] = found.files;
+    setRow(source.kind, 'ok', found.files.length > 1
+      ? `${found.files.length} archivos · ${found.folder}`
+      : `${first.name} · ${kb(first.size)}`);
+    await _loaders[source.loader](found.files);
+    return true;
+  } catch (e) {
+    setRow(source.kind, 'err', e.message);
+    return false;
   }
-  const first = found.files[0];
-  setRow(source.kind, 'ok', found.files.length > 1
-    ? `${found.files.length} archivos · ${found.folder}`
-    : `${first.name} · ${kb(first.size)}`);
-  await _loaders[source.loader](files);
-  return true;
 }
 
 async function loadDay() {
   if (_busy) return;
-  const cfg = loadConfig();
-  if (!cfg) { $('bridgeSetup').open = true; showMessage('Aún no hay conexión con el Bridge: ábrelo con «Iniciar SmartDispatch Bridge.cmd» (abre esta página ya conectada). Respaldo: pega su token abajo.'); return; }
   const fecha = $('bridgeDate').value;
   if (!fecha) { showMessage('Elige el día.'); return; }
 
@@ -93,14 +132,28 @@ async function loadDay() {
   showMessage('');
   renderRows();
   try {
-    const hello = await ping(cfg);
-    if (!hello.tokenOk) throw new BridgeError('token', 'El Bridge rechazó el token. Cierra «Iniciar SmartDispatch Bridge.cmd» y ábrelo de nuevo: abre esta página ya reconectada (o pega el token a mano).');
+    // Primero lo que pide un clic reciente (permiso de las carpetas), después el resto.
+    const folders = await FolderPanel.provider();
+    const bridge  = await connectBridge();
+    if (!folders.any() && !bridge) {
+      $('folderSetup').open = true;
+      showMessage('Aún no hay de dónde cargar: elige tus carpetas en «Mis carpetas» (una sola vez), o conecta el Bridge con su token.');
+      return;
+    }
     let loaded = 0;
-    for (const source of SOURCES) loaded += (await loadSource(cfg, source, fecha)) ? 1 : 0;
-    Motion.toast(`${loaded} de ${SOURCES.length} fuentes cargadas desde OneDrive.`, loaded === SOURCES.length ? 'ok' : 'info');
+    for (const source of SOURCES) {
+      const provider = folders.has(source.kind) ? folders : bridge?.provider;
+      if (provider) loaded += (await loadSource(provider, source, fecha)) ? 1 : 0;
+      else if (bridge?.error) setRow(source.kind, 'err', bridge.error.message);
+      else setRow(source.kind, 'miss', NO_SOURCE[source.kind]);
+    }
+    if (bridge?.error) {
+      showMessage(bridge.error.message, 'err');
+      if (bridge.error.code === 'token') $('bridgeSetup').open = true;
+    }
+    Motion.toast(`${loaded} de ${SOURCES.length} fuentes cargadas.`, loaded === SOURCES.length ? 'ok' : 'info');
   } catch (e) {
     showMessage(e.message, 'err');
-    if (e.code === 'token') $('bridgeSetup').open = true;
   } finally {
     _busy = false;
     $('btnBridgeLoad').disabled = false;
@@ -132,5 +185,6 @@ export const BridgePanel = {
     if (paired) showMessage('Bridge conectado automáticamente. Ya puedes cargar el día.', 'ok');
     $('btnBridgeLoad').addEventListener('click', loadDay);
     $('btnBridgeSave').addEventListener('click', saveSetup);
+    FolderPanel.wire();
   },
 };

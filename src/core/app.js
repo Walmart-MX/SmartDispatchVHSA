@@ -185,7 +185,7 @@ import { UI, _setEvents } from '../ui/ui.js';
 import { Events } from '../events/events.js';
 import { DespachoPanel } from '../features/despacho-panel.js';
 import { BridgePanel } from '../features/bridge/bridge-panel.js';
-import { corporateProfile, pairFromUrl } from '../features/bridge/bridge-client.js';
+import { corporateProfile } from '../features/bridge/bridge-client.js';
 import { EditSystem, _setRoutePicker } from '../editing/edit-system.js';
 import { WarnModal, _setEvents as _setWarnModalEvents } from '../editing/warn-modal.js';
 import { RoutePicker } from '../editing/route-picker.js';
@@ -488,9 +488,7 @@ export async function init() {
 
   UI.applyTheme(State.theme);
 
-  // Bridge: si lo abrió su enlace de emparejamiento, el token se guarda YA — antes del login, porque
-  // el primer inicio lo usa para prellenar el perfil (BridgePanel.wire corre hasta después de entrar).
-  pairFromUrl();
+  // (El emparejamiento con el Bridge ya se guardó en index.html, antes del gate de instalación.)
 
   // Dynamic Experience — arranca el Theme Engine AQUÍ, antes de mostrar
   // cualquier vista de auth. Hasta ahora vivía en continueInit() (ver

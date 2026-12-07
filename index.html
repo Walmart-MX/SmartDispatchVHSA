@@ -277,6 +277,11 @@ body:not(.app-authed) .shell{display:none!important}
 .bridge-setup-row{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .bridge-setup-row label{display:grid;gap:4px;font-weight:600}
 .bridge-card button:focus-visible,.bridge-card input:focus-visible,.bridge-card summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.folder-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.folder-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.folder-info{display:grid;gap:2px;min-width:240px;flex:1}
+.folder-name{font-family:var(--mono);overflow-wrap:anywhere}
+.folder-hint{color:var(--text-2)}
 .up-hero-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
 .up-hero-actions .btn{font-size:14px;padding:11px 22px}
 .up-reco{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:100px;background:var(--brand-accent);color:var(--navy,#1a1530)}
@@ -1266,23 +1271,29 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
       <div class="err-log" id="errLog"><div class="err-log-inner" id="errLogInner"></div></div>
 
       <div class="prep-grid" id="prepGrid">
-        <!-- CARGA AUTOMATICA DEL DIA (dic-2026): el Bridge (carpeta bridge/) busca ruteo, status,
-             PDFs y facturacion en OneDrive/EMAIL_PROD y los entrega a los mismos manejadores
-             que el arrastre manual. Ver features/bridge/bridge-panel.js. -->
+        <!-- CARGA AUTOMATICA DEL DIA (dic-2026): busca ruteo, status y PDFs en las CARPETAS que el
+             usuario eligio una vez (features/folders/) y, si hay Bridge (opcional, carpeta bridge/),
+             tambien facturacion/WTMS. Todo entra por los mismos manejadores que el arrastre manual.
+             Ver features/bridge/bridge-panel.js. -->
         <section class="bridge-card" id="bridgeCard" aria-labelledby="bridgeTitle">
           <div class="bridge-head">
             <div class="bridge-txt">
               <div class="up-title" id="bridgeTitle">&#9729; Cargar el día desde OneDrive</div>
-              <div class="up-sub">Busca ruteo, status, PDFs y facturación en tus carpetas. Solo el WTMS se descarga a mano.</div>
+              <div class="up-sub">Elige tus carpetas una sola vez y la app encuentra el ruteo, el status y los PDFs del día. WTMS y facturación se arrastran a su tarjeta.</div>
             </div>
             <label class="bridge-date">Día <input type="date" id="bridgeDate"></label>
             <button type="button" class="btn btn-amber" id="btnBridgeLoad">Buscar y cargar</button>
           </div>
           <div class="bridge-msg" id="bridgeMsg" role="alert" hidden></div>
           <ul class="bridge-list" id="bridgeList" aria-live="polite"></ul>
+          <details class="bridge-setup" id="folderSetup">
+            <summary id="folderSetupSummary">Mis carpetas</summary>
+            <p>Elige cada carpeta <b>una sola vez</b> en este equipo: la app la recuerda. En la ventana que se abre puedes <b>pegar la ruta completa</b> en la barra de direcciones. Al cargar, Edge puede pedir permiso para leerla: elige <b>Permitir</b>.</p>
+            <ul class="folder-list" id="folderList"></ul>
+          </details>
           <details class="bridge-setup" id="bridgeSetup">
-            <summary id="bridgeSetupSummary">Conectar con el Bridge</summary>
-            <p>Abre <b>Iniciar SmartDispatch Bridge.cmd</b> (carpeta <code>bridge</code>); la primera vez copia tu token al portapapeles. Pégalo aquí una sola vez.</p>
+            <summary id="bridgeSetupSummary">Avanzado: conectar con el Bridge (opcional)</summary>
+            <p>Solo si quieres que también busque la facturación y el WTMS: abre <b>Iniciar SmartDispatch Bridge.cmd</b> (carpeta <code>bridge</code>) y pega su token aquí una sola vez.</p>
             <div class="bridge-setup-row">
               <label>Token <input type="password" id="bridgeToken" autocomplete="off" spellcheck="false"></label>
               <label>Puerto <input type="number" id="bridgePort" min="1024" max="65535"></label>
@@ -1967,6 +1978,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 <script type="module">
 import { init } from './src/core/app.js';
 import { initPwaInstall } from './src/core/pwa-install.js';
+import { pairFromUrl } from './src/features/bridge/bridge-client.js';
 
 // pdfjsLib worker — debe configurarse antes de que cualquier módulo
 // llame a pdfjsLib.getDocument(). El import de app.js resuelve todos
@@ -1974,6 +1986,11 @@ import { initPwaInstall } from './src/core/pwa-install.js';
 // llega a tiempo. Worker vendorizado localmente (ver vendor/), ya no
 // depende de cdnjs.
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+
+// Emparejamiento con el Bridge ANTES del gate: el .cmd abre la app con el token en el #fragmento
+// y, en una pestana normal, el gate impide arrancar init(). Guardarlo aqui deja el token en
+// localStorage (compartido con la app instalada) aunque esta pestana solo muestre "instala".
+pairFromUrl();
 
 // Si el gate de instalacion bloquea (no corre como app instalada),
 // NO arrancamos init(): nada de login, nada de llamadas a Supabase,
