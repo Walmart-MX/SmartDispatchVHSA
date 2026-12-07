@@ -36,6 +36,10 @@ $script:Version = '1.0'
 $script:Here    = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $ConfigPath) { $ConfigPath = Join-Path $script:Here 'sd-bridge.config.json' }
 
+# Busqueda del reporte de facturacion (compartida con Copiar-Facturacion.ps1): Find-FacturaReport,
+# Read-Head, $script:ShareAll, $script:DefaultFacturacionRoot...
+. (Join-Path $script:Here 'sd-facturacion.ps1')
+
 $script:Meses   = @('ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE')
 $script:Served  = @{}   # "kind|fecha|name" -> ruta completa (lo descubierto por find)
 $script:FactMem = @{}   # fecha -> FileInfo del reporte de facturacion ya identificado
@@ -44,16 +48,6 @@ $script:FactMem = @{}   # fecha -> FileInfo del reporte de facturacion ya identi
 $script:DefaultOrigins = @('https://walmart-mx.github.io')
 # Donde vive la app: la abre el Bridge al iniciar, ya emparejada (ver Get-PairingUrl).
 $script:DefaultAppUrl  = 'https://walmart-mx.github.io/SmartDispatchVHSA/'
-
-# Facturacion: el reporte de las 21:00 pesa MB; los demas correos de EMAIL_PROD no.
-$script:FactMinBytes = 100KB
-$script:FactMaxPeeks = 40
-$script:PeekBytes    = 700
-
-# Excel mantiene abierto el STATUS/RUTEO mientras se despacha, con permiso de BORRADO en su
-# handle: para leerlo nuestro modo de comparticion tiene que incluir Delete (probado en
-# tu maquina: ReadWrite solo falla, ReadWrite+Delete abre). Se lee lo ultimo GUARDADO.
-$script:ShareAll = [IO.FileShare]'ReadWrite, Delete'
 
 function Write-Log([string]$msg) { Write-Host ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $msg) }
 
@@ -76,7 +70,7 @@ function New-DefaultConfig {
       ruteos      = Join-Path $tp 'RUTEOS'
       status      = Join-Path $tp 'DESPACHO\STATUS RUTA'
       pdfs        = Join-Path $od 'Archivos de Victor Hugo Munguia Jeronimo - 2026'
-      facturacion = '\\MX04659w8000d2a.s04659.MX.wal-mart.com\EMAIL_PROD'
+      facturacion = $script:DefaultFacturacionRoot
       wtms        = Join-Path $env:USERPROFILE 'Downloads'
     }
   }
@@ -178,18 +172,8 @@ function Find-Wtms($cfg, [datetime]$d) {
   return (New-Found $cfg.roots.wtms ($hits | Sort-Object LastWriteTime -Descending | Select-Object -First 1))
 }
 
-function Read-Head([string]$path, [int]$count) {
-  $fs = New-Object IO.FileStream($path, 'Open', 'Read', $script:ShareAll)
-  try {
-    $buf = New-Object byte[] $count
-    $n = $fs.Read($buf, 0, $count)
-    return [Text.Encoding]::ASCII.GetString($buf, 0, $n)
-  } finally { $fs.Dispose() }
-}
-
-# EMAIL_PROD: ~200 mil archivos sin extension. Se listan UNA vez (streaming), se
-# filtra por hora y tamano, y se identifica el reporte por su CABECERA:
-#   " RUN DATE: 2026-12-02 RUN TIME: 21:00   INVOICE DETAIL"  + "Report id : RPinvdtl"
+# EMAIL_PROD: la busqueda vive en sd-facturacion.ps1 (Find-FacturaReport). Aqui solo se recuerda
+# el resultado por dia para que la segunda consulta no vuelva a listar la carpeta.
 function Find-Facturacion($cfg, [datetime]$d) {
   $key = '{0:yyyy-MM-dd}' -f $d
   $mem = $script:FactMem[$key]
@@ -197,24 +181,7 @@ function Find-Facturacion($cfg, [datetime]$d) {
 
   $root = $cfg.roots.facturacion
   if (-not (Test-Path -LiteralPath $root -PathType Container)) { return (New-Found '' @()) }
-  $from = $d.Date.AddHours(18); $to = $d.Date.AddDays(1).AddHours(12)
-  $cands = New-Object 'System.Collections.Generic.List[IO.FileInfo]'
-  $dir = New-Object IO.DirectoryInfo $root
-  foreach ($fi in $dir.EnumerateFiles()) {
-    if ($fi.Length -ge $script:FactMinBytes) {
-      $t = $fi.LastWriteTime
-      if ($t -ge $from -and $t -lt $to) { $cands.Add($fi) }
-    }
-  }
-  $best = $null; $bestRun = ''
-  foreach ($fi in ($cands | Sort-Object Length -Descending | Select-Object -First $script:FactMaxPeeks)) {
-    $head = Read-Head $fi.FullName $script:PeekBytes
-    if (-not ($head -match 'INVOICE DETAIL' -or $head -match 'RPinvdtl')) { continue }
-    if (-not ($head -match 'RUN DATE:\s*(\d{4}-\d{2}-\d{2})\s+RUN TIME:\s*(\d{2}:\d{2})')) { continue }
-    if ($Matches[1] -ne $key) { continue }
-    $run = $Matches[2]
-    if (-not $best -or $run -gt $bestRun) { $best = $fi; $bestRun = $run }
-  }
+  $best = Find-FacturaReport $root $d
   if ($best) { $script:FactMem[$key] = $best }
   return (New-Found $root $best)
 }

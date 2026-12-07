@@ -1,4 +1,36 @@
-# SmartDispatch Bridge
+# SmartDispatch Bridge (opcional) y copia automática de facturación
+
+> **Ya no hace falta el Bridge para lo de todos los días.** Ruteo, status, PDFs **y facturación** se
+> cargan desde las carpetas que eliges **una sola vez** en la app (Preparación → «Mis carpetas»):
+> sin servidor, sin token, sin permisos de red local. Lo único que se arrastra a mano es el
+> **reporte WTMS**. El Bridge queda solo para quien quiera que también le busque el WTMS de Descargas.
+
+## Facturación automática (recomendado, una sola vez por PC)
+El reporte llega a `EMAIL_PROD` (~218 mil archivos sin extensión) hacia las 21:00. El navegador no
+puede explorar esa carpeta, pero PowerShell sí, en menos de un segundo y **sin leerla toda**.
+`Copiar-Facturacion.ps1` busca el reporte de cada día y lo **copia** a una carpeta normal
+(`Documentos\SmartDispatch\FACTURACION\FACTURACION dd-mm-aaaa.txt`); la app lo lee como las demás.
+
+1. Doble clic a **`Activar copia automatica de facturacion.cmd`** (una sola vez). Lo programa a las
+   **21:10 todos los días** y **al iniciar sesión** (si la PC estaba apagada, se pone al corriente).
+2. En SmartDispatch → «Mis carpetas» → **Facturación** → elige esa carpeta (una sola vez).
+3. Listo: a partir de ahí, **Buscar y cargar** trae también la facturación.
+
+Otros usos:
+- **`Copiar facturacion ahora.cmd`**: copia ya (los últimos 5 días) y muestra el resultado. Úsalo si
+  el reporte llegó tarde o si no activaste la tarea.
+- `powershell -File Copiar-Facturacion.ps1 -Desinstalar` quita la tarea programada.
+- Parámetros: `-Dest <carpeta>`, `-Source <EMAIL_PROD>`, `-Days <n>`, `-Quiet`.
+- Es **solo lectura** sobre `EMAIL_PROD`. Copia a un `.tmp` y renombra (la app nunca ve un archivo
+  a medias), no reescribe lo que ya está al día y deja el resultado en `ultima-copia.log` de la carpeta destino.
+- Sin VPN/red corporativa no puede abrir `EMAIL_PROD`: lo dice y no copia nada (reintenta a la
+  siguiente ejecución).
+- Si algún día falla una carpeta o no hay reporte, la carga manual (arrastrar el archivo) sigue ahí.
+
+> La regla de búsqueda vive en `sd-facturacion.ps1`, compartida con el Bridge (un solo lugar).
+>
+> El Bridge abre Edge en una pestaña normal; si la app está instalada, esa pestaña solo muestra
+> «instala la app», **pero el token ya queda guardado**: abre la app instalada y listo.
 
 Mini-servicio **local** que le sirve a SmartDispatch los archivos del día desde OneDrive y
 `EMAIL_PROD`. El navegador no puede explorar carpetas por su cuenta; esto sí, sin instalar nada
@@ -63,7 +95,9 @@ Las rutas están en `sd-bridge.config.json` (`roots`). **Cada enero** cambia el 
 (propiedades: Ejecutar "Minimizada").
 
 ## Pruebas
+- `python tools/test_facturacion_copy.py` — hermética: copia, "al día", versión más nueva, modo silencioso, error de red y tarea programada (la crea y la borra).
 - `python tools/test_bridge.py` — hermética (carpetas falsas, incluye el candado de Excel, la seguridad y el enlace de emparejamiento).
+- `uv run ... tools/run_no_prod.py tools/<prueba>.py` — corre cualquier E2E con Supabase de producción **bloqueado** (varias pruebas cargan PDFs y la app escribe en `fact_cache`, tabla compartida).
 - `uv run ... tools/e2e_bridge_pairing.py` — emparejamiento automático de punta a punta (Bridge real + app).
 - `uv run ... tools/e2e_first_login_prefill.py` — primer inicio prellenado (Bridge real + AD + login; requiere red corporativa/VPN).
 - `uv run ... tools/e2e_bridge.py [AAAA-MM-DD]` — de punta a punta con tus carpetas reales y la app.
