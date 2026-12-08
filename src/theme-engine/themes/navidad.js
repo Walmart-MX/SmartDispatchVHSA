@@ -8,13 +8,8 @@
 export default {
   id: 'dic',
   label: 'Navidad',
-  prefers: 'dark',
   tokens: {
     accent: '#F5C542',
-    accent2: '#E5484D',
-    tint: '#0A1F1A',
-    wash: '#DDF3E8',
-    washD: '#0F4A38',
   },
   ambient: {
     strip: { type: 'lights', colors: ['#F5C542', '#E5484D', '#4FD18B', '#7FB6FF'] },

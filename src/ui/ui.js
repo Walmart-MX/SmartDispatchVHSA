@@ -172,30 +172,14 @@
  *   aquí: los listeners viven en core/app.js y la lógica en
  *   features/incidents/inline-fix.js vía Events.
  *
- * CAMBIO (sep-2026 — "Reemplazar fuentes" por fuente + barra de PDFs):
- *   - _prepEditMode (variable de módulo, estado puramente visual, igual
- *     que _tableFilter): cuando las 4 fuentes están cargadas, el botón
- *     "Reemplazar fuentes" YA NO reinicia todo — activa este modo, que
- *     vuelve a mostrar la grilla de las 4 tarjetas (más la barra
- *     #prepEditBar con "Listo"/"Reiniciar las 4") para recargar solo
- *     la fuente que se quiera. Ver core/app.js (listeners) y
- *     events.js (handlers de cada fuente).
- *   - updatePrepView(missing) ahora decide tres vistas: grilla (faltan
- *     fuentes, o modo reemplazo), vista contraída (todo cargado, modo
- *     normal) y barra de edición (todo cargado + modo reemplazo). Si
- *     faltan fuentes, sale automáticamente del modo reemplazo (la
- *     grilla ya es visible). Firma pública sin cambios.
- *   - setPrepEditMode(on) — NUEVO. Entra/sale del modo. Usa
- *     Events.checkSources().ok (no solo `missing`) para respetar el
- *     bypass de "sesión reabierta desde Historial".
- *   - _renderPdfTools(showGrid) — NUEVO. Pinta #pdfTools (resumen de
- *     rutas/entregas PDF en memoria + checkbox #pdfReplaceAll) solo
- *     cuando la grilla es visible y hay PDFs cargados. Al ocultarse
- *     desmarca el checkbox para no dejar "reemplazar todos" activo por
- *     accidente. La lógica de agregar/reemplazar vive en
- *     events.js → handlePDFs(), no aquí.
- *   - resetAll() sale del modo reemplazo vía updatePrepView (que ya
- *     recibe todas las fuentes como faltantes).
+ * CAMBIO (dic-2026 — Preparación como TABLA DE ESTADO, no tarjetas de arrastre):
+ *   - Las 5 fuentes son filas de #bridgeList (features/sources/sources.css) con los mismos
+ *     ids de antes (#dropXLS/#xlsStatus/#xlsSub…): setSourceStatus() sigue siendo el único
+ *     que las pinta. Cada fila siempre es visible: se reemplaza una fuente con su botón
+ *     «Cargar archivo» (o arrastrando sobre la fila), sin «modo reemplazo».
+ *   - renderSourceSummary() — «N de 5 cargadas · Ruteo y PDFs conciliados»; lee State.
+ *   - _paintRecon(result) — chip de CONCILIACIÓN en las filas Ruteo y PDFs, alimentado por
+ *     el mismo compareExcelPdf() del banner «Validación de fuentes».
  *
  * Dependencias:
  *   - State (core/state.js)
@@ -250,7 +234,7 @@ let _tableSearch = '';
 // ── Modo "Reemplazar fuentes" de Preparación (NUEVO, sep-2026) ──
 // Estado puramente visual — ver nota de cabecera. true = con las 4
 // fuentes cargadas, se muestra la grilla para recargar cualquiera.
-let _prepEditMode = false;
+let _lastRecon = null;   // 'ok' | 'warn' | null — último resultado de Excel vs PDF (ver _paintRecon)
 
 // ── Correcciones — clasificación de incidencias (NUEVO, mockup jul-2026) ──
 // Reglas cuyo issue mapea 1:1 a UN solo campo editable — candidatas a
@@ -347,16 +331,18 @@ export const UI = {
   selectTheme(t) { UI.applyTheme(t); },
 
   // ── User ──
+  // Nombre e iniciales en la barra Y en la cabecera del menú del usuario (features/account/user-menu.js).
   setUser(currentUser) {
-    const nameEl = document.getElementById('tbUserName');
-    if (nameEl) nameEl.textContent = currentUser ? currentUser.displayName : '—';
-    const avatarEl = document.getElementById('tbAvatar');
-    if (avatarEl) {
-      const initials = currentUser
-        ? String(currentUser.displayName).trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase()
-        : '—';
-      avatarEl.textContent = initials || '—';
-    }
+    const name = currentUser ? currentUser.displayName : '—';
+    const initials = currentUser
+      ? String(currentUser.displayName).trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase()
+      : '';
+    const paint = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    paint('tbUserName', name);
+    paint('umName', name);
+    paint('tbAvatar', initials || '—');
+    paint('umAvatar', initials || '—');
+    paint('umUser', currentUser ? currentUser.username : '—');
   },
 
   // ── Modal (nombre + tema) ──
@@ -479,7 +465,7 @@ showAuthFull() {
     // Pop del ícono SOLO en la transición processing→listo (nunca al
     // arrancar, y nunca si ya estaba quieta) — sección 6: "tarjeta de
     // fuente que termina de procesar: pop del ícono (400ms)".
-    if (wasProcessing && !on) Motion.popIcon(card.querySelector('.up-ico'));
+    if (wasProcessing && !on) Motion.popIcon(card.querySelector('.src-ico'));
   },
 
   /**
@@ -522,91 +508,42 @@ showAuthFull() {
   },
 
   /**
-   * Decide qué vista de Preparación mostrar según falten fuentes o no:
-   *   - faltan fuentes           → grilla de las 4 tarjetas
-   *   - todo cargado             → vista contraída (chips resumen)
-   *   - todo cargado + modo
-   *     "Reemplazar fuentes"     → grilla + barra #prepEditBar
-   * CAMBIO (sep-2026): antes solo alternaba grilla/contraída; ahora
-   * también gobierna el modo reemplazo y la barra de PDFs (ver nota de
-   * cabecera). Firma pública sin cambios.
-   * @param {string[]} missing — salida de Events.checkSources().missing
+   * Resumen de la tabla «Estado de las fuentes»: cuántas están cargadas y si Ruteo y PDFs concilian.
+   * Lee State (sin argumentos): se llama tras cada carga, cruce o reinicio.
    */
-  updatePrepView(missing) {
-    const grid      = document.getElementById('prepGrid');
-    const collapsed = document.getElementById('prepCollapsed');
-    const editBar   = document.getElementById('prepEditBar');
-    if (!grid || !collapsed) return;
-    const allDone = missing.length === 0;
-    // Con fuentes faltantes la grilla ya es visible — no tiene sentido
-    // seguir en modo reemplazo.
-    if (!allDone) _prepEditMode = false;
-    const showGrid = !allDone || _prepEditMode;
-
-    grid.style.display      = showGrid ? '' : 'none';
-    collapsed.style.display = (allDone && !_prepEditMode) ? '' : 'none';
-    if (editBar) editBar.style.display = (allDone && _prepEditMode) ? '' : 'none';
-    UI._renderPdfTools(showGrid);
-    if (!allDone) return;
-
-    const chipsEl = document.getElementById('prepChips');
-    if (!chipsEl) return;
-    const pdfCount  = new Set([...State.pdfData.keys()].filter(k => !k.includes('|D|'))).size;
-    const xlsCount  = State.xlsData ? State.xlsData.length : 0;
-    const wtmsCount = State.wtmsData.size;
-    const despCount = State.despData.size;
-    const montosCount = State.invoiceData.size;
-    const factChip = State.factData.size ? `\n      <span class="chip ok">${State.factData.size} facturas</span>` : '';
-    chipsEl.innerHTML = `
-      <span class="chip ok">${pdfCount} PDFs</span>
-      <span class="chip ok">${xlsCount} rutas</span>${factChip}
-      <span class="chip ok">${wtmsCount} WTMS</span>
-      <span class="chip ok">${despCount} despacho</span>
-      <span class="chip ok">${montosCount} montos</span>`;
-    const timeEl = document.getElementById('prepCollapsedTime');
-    if (timeEl) timeEl.textContent = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
-  },
-
-  /**
-   * Entra/sale del modo "Reemplazar fuentes" (grilla visible con las 4
-   * fuentes cargadas). NUEVO (sep-2026). Usa Events.checkSources().ok
-   * (no solo `missing`) para respetar el bypass de sesión reabierta
-   * desde Historial: en ese caso `ok` es true aunque `missing` no esté
-   * vacío, y se pasa [] igual que hace Events.reopenSession().
-   * @param {boolean} on
-   */
-  setPrepEditMode(on) {
-    _prepEditMode = !!on;
-    const { ok, missing } = Events ? Events.checkSources() : { ok: false, missing: ['x'] };
-    UI.updatePrepView(ok ? [] : missing);
-  },
-
-  /**
-   * Barra de PDFs de Preparación: resumen de lo que hay en memoria +
-   * checkbox "Reemplazar todos los PDFs con la próxima carga" (ver
-   * events.js → handlePDFs()). Solo visible con la grilla visible y al
-   * menos un PDF cargado; al ocultarse desmarca el checkbox para no
-   * dejar "reemplazar todos" activo por accidente. NUEVO (sep-2026).
-   * @private
-   * @param {boolean} showGrid
-   */
-  _renderPdfTools(showGrid) {
-    const el = document.getElementById('pdfTools');
+  renderSourceSummary() {
+    const el = document.getElementById('srcSummary');
     if (!el) return;
-    const blocks = new Set(State.pdfData.values());
-    if (!showGrid || !blocks.size) {
-      el.style.display = 'none';
-      const cb = document.getElementById('pdfReplaceAll');
-      if (cb) cb.checked = false;
-      return;
+    const loaded = [State.xlsData?.length, State.despData.size, State.pdfData.size, State.wtmsData.size, State.invoiceData.size]
+      .filter(Boolean).length;
+    const recon = _lastRecon === 'ok' ? ' · Ruteo y PDFs conciliados'
+      : _lastRecon === 'warn' ? ' · hay diferencias entre Ruteo y PDFs' : '';
+    el.textContent = `${loaded} de 5 cargadas${recon}`;
+    el.dataset.tone = _lastRecon === 'warn' ? 'warn' : loaded === 5 ? 'ok' : '';
+  },
+
+  /**
+   * Chips de CONCILIACIÓN de las filas Ruteo y PDFs (#xlsRecon / #pdfRecon) con el resultado de
+   * compareExcelPdf(); sin resultado (falta Excel o PDF) se ocultan.
+   * @param {null|{status:'ok'|'warn', diffCount:number}} result
+   */
+  _paintRecon(result) {
+    _lastRecon = result ? result.status : null;
+    const labels = !result ? { xls: '', pdf: '' }
+      : result.status === 'ok' ? { xls: 'Conciliado con los PDFs', pdf: 'Conciliados con el Ruteo' }
+      : {
+          xls: result.diffCount ? `${result.diffCount} diferencia${result.diffCount !== 1 ? 's' : ''} con los PDFs` : 'Revisar el conteo de los PDFs',
+          pdf: 'Con diferencias frente al Ruteo',
+        };
+    for (const [key, text] of Object.entries(labels)) {
+      const chip = document.getElementById(key + 'Recon');
+      if (!chip) continue;
+      chip.hidden = !text;
+      chip.textContent = text;
+      chip.classList.toggle('ok', result?.status === 'ok');
+      chip.classList.toggle('warn', result?.status === 'warn');
     }
-    const rutas = new Set([...blocks].map(b => b.ruta)).size;
-    const info  = document.getElementById('pdfToolsInfo');
-    if (info) {
-      info.textContent =
-        `📄 ${rutas} ruta${rutas !== 1 ? 's' : ''} · ${blocks.size} entrega${blocks.size !== 1 ? 's' : ''} en memoria — los PDFs nuevos se agregan a estos`;
-    }
-    el.style.display = '';
+    UI.renderSourceSummary();
   },
 
   // ═══════════════════════════════════════════════════════════════
@@ -627,6 +564,7 @@ showAuthFull() {
    *   si falta Excel o PDF todavía (oculta la tarjeta por completo).
    */
   renderSourceCheck(result) {
+    UI._paintRecon(result);   // chips de conciliación de la tabla de fuentes (Ruteo / PDFs)
     const card = document.getElementById('sourceCheckCard');
     if (!card) return;
 
@@ -2074,10 +2012,10 @@ showAuthFull() {
     State.sveLastQuality = 100;
     State.captureStartedAt = null;
 
-    UI.setSourceStatus('pdf',  false, 'Esperando carpeta', 'Selecciona o arrastra la carpeta completa — ida y retorno se separan solos');
-    UI.setSourceStatus('xls',  false, 'Arrastra o haz clic', UI.xlsCardText(State.mode).sub);
-    UI.setSourceStatus('wtms', false, 'Arrastra o haz clic', 'Archivo .csv');
-    UI.setSourceStatus('montos', false, 'Arrastra o haz clic', 'Reporte de mainframe (monto por factura)');
+    UI.setSourceStatus('pdf',  false, 'Pendiente', 'Carpeta completa del día — ida y retorno se separan solos');
+    UI.setSourceStatus('xls',  false, 'Pendiente', UI.xlsCardText(State.mode).sub);
+    UI.setSourceStatus('wtms', false, 'Pendiente', 'Archivo .csv descargado de WTMS');
+    UI.setSourceStatus('montos', false, 'Pendiente', 'Reporte de mainframe (monto por factura)');
     UI.setSourceProcessing('pdf',  false);
     UI.setSourceProcessing('xls',  false);
     UI.setSourceProcessing('wtms', false);
@@ -2099,9 +2037,7 @@ showAuthFull() {
     // NUEVO (ago-2026 — validación Excel vs PDF): oculta la tarjeta al
     // reiniciar por completo — ver features/source-check.js.
     UI.renderSourceCheck(null);
-    // updatePrepView recibe las 4 fuentes como faltantes → también
-    // apaga _prepEditMode y oculta #prepEditBar/#pdfTools (sep-2026).
-    UI.updatePrepView(['PDFs de cargas','Excel de rutas',"Status de despacho (RUTA + ID'S MASTER)",'Reporte WTMS']);
+    UI.renderSourceSummary();
     UI.renderTable();
     UI.renderFixList();
     UI.renderQualityScreen();

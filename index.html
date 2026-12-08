@@ -7,7 +7,7 @@
 <!-- PWA: manifest + iconos + color de tema (Edge usa esto para la
      ventana instalada, la entrada en Inicio/Taskbar y el splash). -->
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0B1D33">
+<meta name="theme-color" content="#001E60">
 <link rel="icon" href="icons/favicon.ico" sizes="any">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -22,47 +22,49 @@
      de cabecera de export.js para el porqué de dos librerías. -->
 <script src="vendor/exceljs.min.js"></script>
 <script src="vendor/supabase-js.min.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-<!-- Dynamic Experience — Theme Engine (ver src/theme-engine/). Fase 1:
-     motor sin efectos visibles, solo el puente --brand-accent y el
-     host ambiental (vacio). -->
+<!-- Tipografía: la del sistema (Segoe UI), igual que el Centro de control. Sin fuentes externas. -->
+<!-- Dynamic Experience — Theme Engine (ver src/theme-engine/). Los COLORES son siempre los de
+     Walmart (tema base); cada mes solo aporta efectos (partículas, luces, ornamento). -->
 <link rel="stylesheet" href="src/theme-engine/theme-engine.css">
 <link rel="stylesheet" href="src/theme-engine/motion.css">
 <link rel="stylesheet" href="src/core/pwa-install.css">
 <style>
 /* ═══════════════════════════════════════════════════════════════
-   DESIGN TOKENS — rediseño Mesa de Trabajo/Preparación (mockup jul-2026)
-   Fiel al mockup validado por EduarDo.
+   DESIGN TOKENS — identidad Walmart (dic-2026), la misma del Centro de control:
+   navy #001E60 · azul #0053E2 · spark #FFC220 · verde #2A8703. Los nombres (--amber,
+   --navy…) se conservan: lo semántico es "acento", no el color.
 ═══════════════════════════════════════════════════════════════ */
 :root{
-  --navy:#0B1D33; --navy-2:#12294A; --navy-3:#1B3A63;
-  --amber:#F5A623; --amber-deep:#C97C0E; --amber-soft:#FDF0D9; --amber-ink:#9C5B08;
-  --green:#1E9E6B; --green-soft:#E4F7EF;
-  --red:#E5484D; --red-soft:#FDEAEA;
-  --blue:#3E7BFA; --blue-soft:#EAF1FF;
-  --violet:#7C5CFC; --violet-soft:#F1EEFF;
+  --navy:#001E60; --navy-2:#00349F; --navy-3:#0A4BC8;
+  --amber:#FFC220; --amber-deep:#E5A900; --amber-soft:#FFF6D6; --amber-ink:#5A4200;
+  --green:#2A8703; --green-soft:#E3F3DC;
+  --red:#B3261E; --red-soft:#FDE6E4;
+  --blue:#0053E2; --blue-soft:#EEF3FF;
+  --violet:#5B3FD0; --violet-soft:#F1EEFF;
 
-  --paper:#F3F5F9; --surface:#FFFFFF; --surface-2:#F7F9FC; --surface-3:#EEF2F8;
-  --border:rgba(11,29,51,.09); --border-2:rgba(11,29,51,.14);
-  --text:#0B1526; --text-2:#4A5670; --text-3:#64708C; --text-4:#8792AC;
+  --paper:#F3F6FB; --surface:#FFFFFF; --surface-2:#F8FAFD; --surface-3:#EAF0FB;
+  --border:rgba(0,30,96,.10); --border-2:rgba(0,30,96,.16);
+  --text:#14213D; --text-2:#4A5568; --text-3:#5B6678; --text-4:#6B7690;
 
-  --shadow-sm:0 1px 3px rgba(11,29,51,.06), 0 1px 1px rgba(11,29,51,.04);
-  --shadow-md:0 6px 20px rgba(11,29,51,.08), 0 2px 6px rgba(11,29,51,.05);
-  --shadow-lg:0 20px 50px rgba(11,29,51,.14), 0 6px 16px rgba(11,29,51,.08);
-  --shadow-glow: 0 0 0 4px rgba(245,166,35,.14);
+  --shadow-sm:0 1px 2px rgba(0,30,96,.06), 0 1px 1px rgba(0,30,96,.04);
+  --shadow-md:0 1px 2px rgba(0,30,96,.06), 0 10px 28px rgba(0,30,96,.07);
+  --shadow-lg:0 2px 4px rgba(0,30,96,.08), 0 16px 36px rgba(0,30,96,.14);
+  --shadow-glow: 0 0 0 4px rgba(255,194,32,.28);
 
-  --r-sm:8px; --r:12px; --r-lg:18px; --r-xl:24px;
-  --disp:'Manrope',sans-serif; --ui:'Inter',sans-serif; --mono:'JetBrains Mono',monospace;
+  --r-sm:8px; --r:12px; --r-lg:16px; --r-xl:24px;
+  --ui:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+  --disp:"Segoe UI Variable Display","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+  --mono:"Cascadia Mono",Consolas,"Courier New",monospace;
 }
 [data-theme="dark"]{
-  --navy:#060D18; --navy-2:#0B1526; --navy-3:#122036;
-  --amber-soft:#2A1E0A; --amber-ink:var(--amber-deep); --green-soft:#0C2620; --red-soft:#2B1315; --blue-soft:#0E1D33; --violet-soft:#1B1530;
-  --paper:#080D18; --surface:#0E1626; --surface-2:#131C30; --surface-3:#182338;
-  --border:rgba(255,255,255,.08); --border-2:rgba(255,255,255,.14);
-  --text:#EAF0FB; --text-2:#9FB0C9; --text-3:#8291AF; --text-4:#3E4B63;
+  --navy:#00143F; --navy-2:#001E60; --navy-3:#0A2F7A;
+  --amber-soft:#3A2E06; --amber-ink:#FFD560; --green:#46A91F; --green-soft:#0E2E12;
+  --red:#FF7B6E; --red-soft:#3A1412; --blue:#5B9BFF; --blue-soft:#0B2457; --violet:#9A86FF; --violet-soft:#1D1A3F;
+  --paper:#000F2B; --surface:#0A1F4A; --surface-2:#0F2858; --surface-3:#16336D;
+  --border:rgba(255,255,255,.10); --border-2:rgba(255,255,255,.18);
+  --text:#EAF0FF; --text-2:#B5C4E6; --text-3:#9AAAD0; --text-4:#7B8DB8;
   --shadow-sm:0 1px 3px rgba(0,0,0,.4); --shadow-md:0 6px 20px rgba(0,0,0,.45);
-  --shadow-lg:0 24px 60px rgba(0,0,0,.55); --shadow-glow:0 0 0 4px rgba(245,166,35,.18);
+  --shadow-lg:0 24px 60px rgba(0,0,0,.55); --shadow-glow:0 0 0 4px rgba(255,194,32,.22);
 }
 
 /* ── Transición suave al alternar claro/oscuro (oct-2026) ──
@@ -104,7 +106,7 @@
   --purple: var(--violet); --purple-bg: var(--violet-soft); --purple-bd: var(--violet);
   --shadow-xs: var(--shadow-sm);
 
-  --brand-accent: var(--t-accent, #F5A623);
+  --brand-accent: var(--t-accent, #FFC220);
 }
 
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -139,7 +141,7 @@ body:not(.app-authed) .shell{display:none!important}
   /* Dynamic Experience: --t-tint es la columna "tint (topbar)" de la
      tabla de temas — el fallback var(--navy) hace que, sin motor o con
      solo 'default' activo, esto pinte IDÉNTICO a hoy (--navy y el tint
-     de 'default' son el mismo valor: #0B1D33). */
+     de 'default' son el mismo valor: #001E60). */
   background:var(--t-tint, var(--navy));position:sticky;top:0;z-index:50;
   box-shadow:0 2px 20px rgba(0,0,0,.2);transition:background .4s ease;
 }
@@ -148,7 +150,7 @@ body:not(.app-authed) .shell{display:none!important}
   width:30px;height:30px;border-radius:9px;flex-shrink:0;
   background:linear-gradient(150deg,var(--amber),var(--amber-deep));
   display:flex;align-items:center;justify-content:center;font-size:15px;
-  box-shadow:0 2px 8px rgba(245,166,35,.35);
+  box-shadow:0 2px 8px rgba(255,194,32,.35);
 }
 .brand-word{font-family:var(--disp);font-weight:800;font-size:15px;color:#fff;letter-spacing:-.01em}
 .brand-word span{color:var(--amber)}
@@ -175,7 +177,7 @@ body:not(.app-authed) .shell{display:none!important}
 .step-label{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.4);white-space:nowrap;transition:color .2s}
 .step.done .step-dot{background:var(--green);border-color:var(--green);color:#fff}
 .step.done .step-label{color:rgba(255,255,255,.65)}
-.step.active .step-dot{background:var(--brand-accent);border-color:var(--brand-accent);color:#1A0F00;box-shadow:0 0 0 4px rgba(245,166,35,.2)}
+.step.active .step-dot{background:var(--brand-accent);border-color:var(--brand-accent);color:#1A0F00;box-shadow:0 0 0 4px rgba(255,194,32,.2)}
 .step.active .step-label{color:#fff}
 .step-connector{width:20px;height:1.5px;background:rgba(255,255,255,.12);flex-shrink:0}
 
@@ -207,7 +209,7 @@ body:not(.app-authed) .shell{display:none!important}
    sitio (las de aqui y las que ya existian: cardBreathe, iconPulse,
    celebratePop, authSpin, etc.) colapsa a ~instantánea. Cero JS, cero
    costo de mantenimiento por componente nuevo. */
-@media (prefers-reduced-motion: reduce){
+@media (prefers-reduced-motion: reduce) {
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
 
@@ -223,149 +225,7 @@ body:not(.app-authed) .shell{display:none!important}
 /* ── CARD ── */
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-sm)}
 .card-pad{padding:20px}
-
-/* ══════════════════ PREPARACIÓN ══════════════════ */
-/* (nov-2026) Máx. 3 columnas: la tarjeta de PDFs va a todo lo ancho y quedan 3 chicas abajo. */
-.prep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(230px,calc((100% - 28px) / 3)),1fr));gap:14px;margin-bottom:20px}
-.up-card{
-  border:1.5px dashed var(--border-2);border-radius:var(--r-lg);padding:22px 18px;text-align:center;
-  background:var(--surface);transition:all .2s;position:relative;overflow:hidden;
-}
-.up-card:hover{border-color:var(--brand-accent);box-shadow:var(--shadow-md);transform:translateY(-2px)}
-.up-card.done{border-style:solid;border-color:var(--green);background:var(--green-soft)}
-.up-ico{width:44px;height:44px;border-radius:12px;background:var(--surface-3);display:flex;align-items:center;justify-content:center;font-size:20px;margin:0 auto 12px;transition:transform .2s}
-.up-card.done .up-ico{background:var(--green);color:#fff}
-.up-title{font-weight:700;font-size:12.5px;margin-bottom:3px}
-.up-sub{font-size:10.5px;color:var(--text-3);margin-bottom:10px}
-.up-origin{font-size:10px;color:var(--amber-ink,#92400e);background:rgba(245,166,35,.12);border-radius:6px;padding:3px 7px;margin:-4px 0 10px;display:inline-block;line-height:1.4}
-.up-status{
-  display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:9.5px;font-weight:600;
-  padding:3px 10px;border-radius:100px;background:var(--surface-3);color:var(--text-3);transition:color .2s;
-}
-.up-card.done .up-status{background:var(--green);color:#fff}
-/* PDFs — CARPETA PRIMERO (nov-2026): tarjeta protagonista a todo lo ancho;
-   la carpeta del día es la acción principal, archivos sueltos la secundaria. */
-.up-card-hero{
-  grid-column:1 / -1;display:flex;align-items:center;gap:22px;text-align:left;
-  padding:24px 28px;border-width:2px;border-color:var(--brand-accent);
-  background:linear-gradient(120deg,var(--amber-soft),var(--surface) 60%);
-}
-.up-card-hero:hover{transform:none}
-.up-card-hero .up-ico{width:64px;height:64px;font-size:30px;margin:0;border-radius:16px;flex-shrink:0;background:var(--surface)}
-.up-card-hero .up-title{font-size:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.up-card-hero .up-sub{font-size:12px;color:var(--text-2);margin-bottom:14px}
-.up-hero-body{flex:1;min-width:0}
-
-/* Carga automatica del dia (Bridge) — dic-2026 */
-.bridge-card{grid-column:1 / -1;border:1px solid var(--border);border-radius:14px;padding:18px 22px;background:var(--surface)}
-.bridge-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.bridge-txt{flex:1;min-width:240px}
-.bridge-txt .up-sub{margin:2px 0 0}
-.bridge-date{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text-2)}
-.bridge-date input,.bridge-setup input{font:inherit;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)}
-.bridge-msg{margin-top:12px;padding:10px 14px;border-radius:10px;font-size:13px;background:var(--amber-soft);border:1px solid var(--brand-accent)}
-.bridge-msg[data-type="err"]{background:var(--red-soft);border-color:var(--red)}
-.bridge-msg[data-type="ok"]{background:var(--green-soft);border-color:var(--green)}
-.bridge-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:4px;font-size:13px}
-.bridge-list:empty{display:none}
-.bridge-row{display:flex;align-items:baseline;gap:10px}
-.bridge-ico-st{width:18px;text-align:center;font-weight:700;color:var(--text-2)}
-.bridge-row[data-state="ok"] .bridge-ico-st{color:var(--green)}
-.bridge-row[data-state="err"] .bridge-ico-st{color:var(--red)}
-.bridge-row-txt{color:var(--text-2);font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
-.bridge-setup{margin-top:12px;font-size:12px;color:var(--text-2)}
-.bridge-setup summary{cursor:pointer;font-weight:600}
-.bridge-setup-row{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
-.bridge-setup-row label{display:grid;gap:4px;font-weight:600}
-.bridge-card button:focus-visible,.bridge-card input:focus-visible,.bridge-card summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.folder-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:0}
-.folder-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border)}
-.folder-info{display:grid;gap:2px;min-width:240px;flex:1}
-.folder-name{font-family:var(--mono);overflow-wrap:anywhere}
-.folder-hint{color:var(--text-2)}
-.folder-warn{color:var(--red,#b91c1c);font-weight:600}
-.folder-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.folder-note{font-style:italic}
-
-/* ══ MODO DE LA PANTALLA (dic-2026) — features/folders/folder-panel.js pone #prepGrid[data-prep]:
-   setup = faltan carpetas: la tarjeta INVITA a configurarlas una vez y la carga manual se ve completa;
-   ready = las 4 elegidas: tarjeta compacta, el WTMS es el protagonista y lo manual se pliega.
-   Camino a futuro: la unica fuente que se arrastre es el reporte WTMS. ══ */
-.prep-grid[data-prep="setup"] .only-ready,.prep-grid[data-prep="ready"] .only-setup{display:none}
-.prep-grid[data-prep="setup"] .bridge-card{border:2px solid var(--brand-accent);background:linear-gradient(120deg,var(--amber-soft),var(--surface) 65%);padding:24px 28px}
-.prep-grid[data-prep="ready"] .bridge-card{border:2px solid var(--green);background:linear-gradient(120deg,var(--green-soft),var(--surface) 65%)}
-.hero-main{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
-.hero-copy{flex:1;min-width:260px}
-.hero-ribbon{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:100px;background:var(--brand-accent);color:var(--navy,#1a1530)}
-.hero-ribbon-ok{background:var(--green);color:#fff}
-.hero-title{font-size:21px;font-weight:800;margin:6px 0 4px;line-height:1.2}
-.prep-grid[data-prep="ready"] .hero-title{font-size:17px}
-.hero-sub{font-size:13px;color:var(--text-2);margin:0 0 10px;max-width:62ch}
-.hero-perks{list-style:none;margin:0 0 14px;padding:0;display:flex;gap:6px 20px;flex-wrap:wrap;font-size:12.5px;font-weight:600}
-.hero-perks li::before{content:"\2713";color:var(--green);font-weight:800;margin-right:6px}
-.hero-progress{display:flex;align-items:center;gap:12px;font-size:12px;font-weight:600;color:var(--text-2)}
-.hero-bar{flex:0 0 180px;height:10px;border-radius:100px;background:var(--surface);border:1px solid var(--border-2);overflow:hidden;box-sizing:border-box}
-.hero-bar span{display:block;height:100%;width:var(--pct,0%);background:var(--green);transition:width .3s}
-.hero-chips{list-style:none;margin:6px 0 8px;padding:0;display:flex;gap:6px;flex-wrap:wrap}
-.hero-chip{font-size:12px;font-weight:600;padding:4px 10px;border-radius:100px;background:var(--surface);border:1px solid var(--green)}
-.hero-chip span{color:var(--green);font-weight:800}
-.hero-chip small{color:var(--text-2);font-family:var(--mono);font-size:11px;font-weight:400}
-/* Las 4 carpetas elegidas pero falta algun permiso: ambar (hay algo que hacer), no verde */
-.prep-grid[data-prep="ready"][data-perm="missing"] .bridge-card{border-color:var(--brand-accent);background:linear-gradient(120deg,var(--amber-soft),var(--surface) 65%)}
-.hero-chip-warn{border-color:var(--brand-accent)}
-.hero-chip-warn span{color:#b45309}
-.hero-action{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.prep-grid[data-prep="ready"] .hero-action .btn{font-size:15px;padding:12px 28px}
-.prep-grid[data-prep="ready"] #bridgeSetup{display:none}
-/* WTMS: tarjeta a todo lo ancho, siempre fuera de la carga manual */
-.up-card-wtms{grid-column:1 / -1;display:flex;align-items:center;gap:18px;text-align:left;padding:18px 24px}
-.up-card-wtms .up-ico{margin:0;flex-shrink:0}
-.up-card-wtms .up-wtms-body{flex:1;min-width:0}
-.up-card-wtms .up-sub{margin-bottom:6px}
-.up-card-wtms .up-origin{margin:0}
-.up-card-wtms .up-status{margin-left:auto}
-.prep-grid[data-prep="ready"] .up-card-wtms{border:2px solid var(--brand-accent);background:linear-gradient(120deg,var(--amber-soft),var(--surface) 60%);padding:24px 28px}
-.prep-grid[data-prep="ready"] .up-card-wtms .up-ico{width:56px;height:56px;font-size:26px;background:var(--surface)}
-.prep-grid[data-prep="ready"] .up-card-wtms .up-title{font-size:16px}
-.up-card-wtms.done{border-color:var(--green);background:var(--green-soft)}
-.prep-grid[data-prep="ready"] .up-card-wtms.done{border-color:var(--green);background:linear-gradient(120deg,var(--green-soft),var(--surface) 60%)}
-.prep-grid[data-prep="setup"] #folderSetup{font-size:13px;color:var(--text)}
-.prep-grid[data-prep="setup"] #folderSetup>summary{font-size:14px}
-.prep-grid[data-prep="setup"] #folderSetup .folder-name{font-size:12.5px}
-/* Carga manual plegable: sin protagonismo (la tarjeta de PDFs deja de ser "hero" aquí dentro) */
-.manual-sources{grid-column:1 / -1}
-.manual-sources>summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--text-2);padding:6px 2px}
-.manual-sources>summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.manual-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(230px,calc((100% - 14px) / 2)),1fr));gap:14px;margin-top:12px}
-.manual-sources .up-card-hero .up-ico{background:var(--surface-3)}
-.manual-sources .up-card-hero{border-width:1.5px;border-color:var(--border-2);background:var(--surface)}
-.manual-sources .up-card-hero.done{border-color:var(--green);background:linear-gradient(120deg,var(--green-soft),var(--surface) 60%)}
-.up-hero-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
-.up-hero-actions .btn{font-size:14px;padding:11px 22px}
-.up-reco{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:100px;background:var(--brand-accent);color:var(--navy,#1a1530)}
-.up-files-pick{
-  background:none;border:0;padding:4px 2px;font:inherit;font-size:12px;font-weight:600;
-  color:var(--text-2);text-decoration:underline;cursor:pointer;
-}
-.up-files-pick:hover{color:var(--text)}
-.up-card-hero button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.up-card-hero.done{border-color:var(--green);background:linear-gradient(120deg,var(--green-soft),var(--surface) 60%)}
-.up-card-hero.done .up-ico{background:var(--green)}
-
-/* ── Feedback de arrastre (drag & drop) — NUEVO jul-2026 ──
-   Events.setupDrop() ya alternaba la clase .drag en dragover/dragleave/
-   drop; antes no tenía ningún estilo asociado, así que arrastrar un
-   archivo sobre la zona no daba ninguna señal visual de "te detecté".
-   Se estiliza aquí: la tarjeta se levanta, se resalta en ámbar y el
-   ícono reacciona — sensación de que el drop-zone está "vivo". */
-.up-card.drag{
-  border-color:var(--brand-accent);border-style:solid;
-  background:var(--amber-soft);
-  box-shadow:var(--shadow-glow),var(--shadow-md);
-  transform:translateY(-3px) scale(1.015);
-}
-.up-card.drag .up-ico{transform:scale(1.12) rotate(-4deg)}
-.up-card.drag .up-status{color:var(--amber-ink)}
+#folderMsg{white-space:pre-line}
 
 /* ── Feedback de procesamiento ("respiración") — NUEVO jul-2026 ──
    Se activa vía UI.setSourceProcessing(key, true/false) mientras se
@@ -383,21 +243,6 @@ body:not(.app-authed) .shell{display:none!important}
   0%,100%{transform:scale(1)}
   50%{transform:scale(1.15)}
 }
-.up-card.processing{animation:cardBreathe 1.6s ease-in-out infinite;border-style:solid}
-.up-card.processing .up-ico{animation:iconPulse 1.6s ease-in-out infinite}
-.up-card.processing .up-status{color:var(--amber-ink)}
-
-/* Tarjeta "Status de despacho" — a diferencia de las 3 anteriores no es
-   un dropzone de archivo sino un formulario de pegado (Ctrl+V); usa el
-   estilo .card normal en vez de borde punteado, y ocupa el ancho
-   completo de la grilla. */
-.up-card-paste{grid-column:1 / -1;padding:18px 20px;text-align:left;border-left:3px solid var(--border-2);transition:border-color .2s}
-.up-card-paste.done{border-left-color:var(--green)}
-.up-card-paste-hd{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.up-card-paste .up-ico{margin:0}
-.up-card-paste .up-title{font-size:13px}
-.up-card-paste .up-sub{margin-bottom:0}
-.up-card-paste .up-status{margin-left:auto}
 
 .paste-cols{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
 .pcol{font-family:var(--mono);font-size:9px;font-weight:600;padding:2px 7px;border-radius:4px}
@@ -416,14 +261,6 @@ body:not(.app-authed) .shell{display:none!important}
 .paste-status.err{color:var(--red)}
 .paste-status.proc{color:var(--amber-ink)}
 .paste-status.warn{color:var(--amber-ink)}
-/* Status de despacho: archivo (principal) + día + pegado manual (plegado) */
-.desp-file{
-  position:relative;border:1.5px dashed var(--border-2);border-radius:var(--r);padding:14px;
-  text-align:center;font-size:11px;color:var(--text-2);transition:all .15s;
-}
-.desp-file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.desp-file:hover,.up-card-paste.drag .desp-file{border-color:var(--brand-accent);background:var(--amber-soft)}
-.desp-file:focus-within{outline:2px solid var(--brand-accent);outline-offset:2px}
 .desp-sheet{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;font-weight:600}
 .desp-sheet[hidden]{display:none}
 .desp-sheet select{
@@ -477,17 +314,6 @@ body:not(.app-authed) .shell{display:none!important}
 .sc-detail-list{font-family:var(--mono);font-size:12px;color:var(--text);line-height:1.9;max-height:220px;overflow:auto}
 .sc-pdf-only{display:flex;align-items:center;gap:8px;min-height:28px;cursor:pointer}
 .sc-pdf-only input{width:18px;height:18px;accent-color:var(--accent,#0071dc);cursor:pointer}
-
-/* Collapsed prep summary */
-.prep-collapsed{
-  display:flex;align-items:center;gap:16px;padding:14px 20px;border-radius:var(--r-lg);
-  background:linear-gradient(120deg,var(--green-soft),var(--surface));border:1px solid var(--border);
-  box-shadow:var(--shadow-sm); margin-bottom:20px;
-}
-.prep-collapsed-ico{width:38px;height:38px;border-radius:11px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
-.prep-collapsed-txt strong{display:block;font-size:12.5px;font-weight:700}
-.prep-collapsed-txt span{font-size:11px;color:var(--text-3)}
-.prep-chips{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
 .chip{font-family:var(--mono);font-size:10px;font-weight:600;padding:4px 10px;border-radius:100px;background:var(--surface-3);border:1px solid var(--border);color:var(--text-2)}
 .chip.ok{background:var(--green-soft);color:var(--green);border-color:transparent}
 
@@ -500,7 +326,7 @@ body:not(.app-authed) .shell{display:none!important}
 .btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important}
 .btn-primary{background:var(--navy);color:#fff}
 [data-theme="dark"] .btn-primary{background:var(--amber);color:#1A0F00}
-.btn-amber{background:var(--brand-accent);color:#1A0F00;box-shadow:0 4px 14px rgba(245,166,35,.3)}
+.btn-amber{background:var(--brand-accent);color:#1A0F00;box-shadow:0 4px 14px rgba(255,194,32,.3)}
 .btn-ghost{background:var(--surface-3);color:var(--text-2);border:1px solid var(--border)}
 .btn-danger{background:var(--red);color:#fff}
 .btn-danger-outline{background:transparent;color:var(--red);border:1px solid var(--red)}
@@ -529,7 +355,7 @@ body:not(.app-authed) .shell{display:none!important}
   border-radius:999px;padding:7px 16px;margin-bottom:14px;box-shadow:var(--shadow-sm);
   animation: todayBannerIn var(--dur-slow, 320ms) var(--ease, ease) both;
 }
-@media (prefers-reduced-motion: reduce){ .today-banner{ animation:none; } }
+@media (prefers-reduced-motion: reduce) { .today-banner{ animation:none; } }
 .today-banner.hidden{display:none}
 .today-banner-icon{font-size:15px;flex-shrink:0;line-height:1}
 .today-banner-text{flex:1 1 auto;min-width:160px;font-size:11.5px;line-height:1.4;color:var(--text-2);display:flex;align-items:baseline;flex-wrap:wrap;gap:5px}
@@ -679,7 +505,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 .fix-input::placeholder{color:var(--text-3)}
 .fix-input-error{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(229,72,77,.2)!important}
 .fix-card.info .fix-input{border-color:var(--blue);background:var(--blue-soft)}
-.fix-card.info .fix-input:focus{box-shadow:0 0 0 3px rgba(62,123,250,.15)}
+.fix-card.info .fix-input:focus{box-shadow:0 0 0 3px rgba(0,83,226,.15)}
 .fix-save{
   background:var(--green);color:#fff;padding:8px 16px;border-radius:9px;font-size:11.5px;font-weight:700;
   display:flex;align-items:center;gap:6px;transition:all .15s;flex-shrink:0;
@@ -765,8 +591,6 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 }
 .fix-save-marchamo:hover{filter:brightness(1.1);transform:translateY(-1px)}
 
-
-
 .fix-empty{text-align:center;padding:60px 20px;display:none}
 .fix-empty.show{display:block}
 .fix-empty-ico{font-size:44px;margin-bottom:14px}
@@ -812,7 +636,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 }
 .fix-undo-btn:hover{border-color:var(--text-2);color:var(--text)}
 .fix-undo-btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-@media (max-width:720px){.fix-change{grid-template-columns:1fr auto}.fix-change-diff{grid-column:1/-1}}
+@media (max-width:720px) {.fix-change{grid-template-columns:1fr auto}.fix-change-diff{grid-column:1/-1}}
 .fix-info-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .fix-info-hd .eyebrow{margin-bottom:0}
 .fix-info-hd span{font-size:11px;color:var(--text-3)}
@@ -937,7 +761,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 .exp-stage{text-align:center;padding:20px 10px}
 .exp-icon{
   width:76px;height:76px;border-radius:22px;margin:0 auto 18px;display:flex;align-items:center;justify-content:center;
-  font-size:32px;background:linear-gradient(150deg,var(--amber),var(--amber-deep));box-shadow:0 8px 24px rgba(245,166,35,.35);color:#1A0F00;
+  font-size:32px;background:linear-gradient(150deg,var(--amber),var(--amber-deep));box-shadow:0 8px 24px rgba(255,194,32,.35);color:#1A0F00;
 }
 .exp-title{font-family:var(--disp);font-weight:800;font-size:19px;margin-bottom:8px}
 .exp-sub{font-size:12.5px;color:var(--text-3);max-width:420px;margin:0 auto 22px;line-height:1.6}
@@ -945,7 +769,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 
 /* ══════════════════ ADMINISTRACIÓN ══════════════════ */
 .admin-layout{display:grid;grid-template-columns:200px 1fr;gap:16px}
-@media (max-width:760px){.admin-layout{grid-template-columns:1fr}}
+@media (max-width:760px) {.admin-layout{grid-template-columns:1fr}}
 .admin-nav{display:flex;flex-direction:column;gap:3px}
 .admin-nav-item{
   display:flex;align-items:center;gap:9px;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;
@@ -965,7 +789,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 .mini-tbl td{padding:6px 10px;border-bottom:1px solid var(--border);font-family:var(--mono)}
 
 /* ══════════════════ MODAL DE CELEBRACIÓN ══════════════════ */
-.celebrate-overlay{position:fixed;inset:0;background:rgba(11,29,51,.72);backdrop-filter:blur(8px);z-index:400;display:none;align-items:center;justify-content:center;padding:20px}
+.celebrate-overlay{position:fixed;inset:0;background:rgba(0,30,96,.72);backdrop-filter:blur(8px);z-index:400;display:none;align-items:center;justify-content:center;padding:20px}
 .celebrate-overlay.show{display:flex;animation:overlayFade .18s ease}
 .celebrate-box{background:var(--surface);border-radius:var(--r-xl);padding:38px 36px;width:400px;max-width:100%;text-align:center;box-shadow:var(--shadow-lg);animation:celebratePop var(--dur-slow) cubic-bezier(.2,.9,.3,1.2)}
 @keyframes celebratePop{from{opacity:0;transform:scale(.9) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
@@ -1093,7 +917,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 /* Edit drawer */
 .edit-drawer{position:fixed;top:60px;right:0;bottom:0;z-index:150;width:420px;max-width:92vw;background:var(--surface);border-left:2px solid var(--amber);box-shadow:-8px 0 40px rgba(0,20,60,.18);transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
 .edit-drawer.open{transform:translateX(0)}
-@media (max-width:640px){.edit-drawer{width:100vw;max-width:100vw}}
+@media (max-width:640px) {.edit-drawer{width:100vw;max-width:100vw}}
 .edit-drawer-hdr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
 .edit-drawer-title{font-size:13px;font-weight:700;color:var(--text);flex:1}
 .edit-drawer-ruta{font-family:var(--mono);font-size:11px;color:var(--amber-dk);background:var(--amber-lt);border:1px solid var(--amber-bd);border-radius:6px;padding:2px 10px}
@@ -1134,10 +958,14 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 ::-webkit-scrollbar-thumb{background:var(--border-2);border-radius:10px}
 ::-webkit-scrollbar-track{background:transparent}
 
-@media (max-width:900px){
+@media (max-width:900px) {
   .stepper{display:none}
 }
 </style>
+<!-- Identidad Walmart + pantallas nuevas: DESPUES del <style> en linea para que ganen a las reglas viejas -->
+<link rel="stylesheet" href="src/ui/shell.css">
+<link rel="stylesheet" href="src/features/sources/sources.css">
+<link rel="stylesheet" href="src/features/config/config.css">
 </head>
 <body>
 
@@ -1272,18 +1100,49 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
   <!-- ══ TOPBAR / STEPPER ══ -->
   <div class="topbar">
     <div class="brand">
-      <div class="brand-mark">🚛</div>
+      <div class="brand-mark" aria-hidden="true"><svg class="spark" viewBox="0 0 32 32"><rect x="14.2" y="2" width="3.6" height="11" rx="1.8" transform="rotate(0 16 16)"/><rect x="14.2" y="2" width="3.6" height="11" rx="1.8" transform="rotate(60 16 16)"/><rect x="14.2" y="2" width="3.6" height="11" rx="1.8" transform="rotate(120 16 16)"/><rect x="14.2" y="2" width="3.6" height="11" rx="1.8" transform="rotate(180 16 16)"/><rect x="14.2" y="2" width="3.6" height="11" rx="1.8" transform="rotate(240 16 16)"/><rect x="14.2" y="2" width="3.6" height="11" rx="1.8" transform="rotate(300 16 16)"/></svg></div>
       <div class="brand-word"><span>Smart</span>Dispatch</div>
     </div>
 
     <div class="stepper" id="stepper"><!-- generado por app.js --></div>
 
     <div class="tb-spacer"></div>
-    <button class="tb-btn" id="btnHistoryOpen" title="Historial de procesamientos">🗂️</button>
-    <button class="tb-btn" id="btnAdmin" title="Administración">⚙️</button>
-    <button class="tb-btn" id="btnTheme" title="Cambiar tema">&#127769;</button>
+    <!-- Día operativo en uso (lo elige Preparación; por defecto hoy). Clic = ir a cambiarlo. -->
+    <button type="button" class="tb-day" id="tbDay" title="Día operativo en uso — clic para cambiarlo en Preparación">—</button>
+    <button type="button" class="tb-cfg" id="btnConfig" title="Centro de configuración: carpetas, mes en uso y copia de facturación">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      <span>Configuración</span>
+    </button>
+    <button class="tb-btn" id="btnHistoryOpen" title="Historial de procesamientos" aria-label="Historial de procesamientos">🗂️</button>
+    <button class="tb-btn" id="btnAdmin" title="Administración (catálogos)" aria-label="Administración">🛡️</button>
+    <button class="tb-btn" id="btnTheme" title="Cambiar tema" aria-label="Cambiar entre tema claro y oscuro">&#127769;</button>
     <div class="tb-ornament" id="tbOrnament" aria-hidden="true"></div>
-    <div class="tb-user" id="tbUser"><div class="tb-avatar" id="tbAvatar">—</div><span class="tb-user-name" id="tbUserName">—</span></div>
+    <div class="tb-user-wrap">
+      <button type="button" class="tb-user" id="tbUser" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu">
+        <span class="tb-avatar" id="tbAvatar">—</span><span class="tb-user-name" id="tbUserName">—</span>
+        <svg class="tb-caret" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <!-- Menú del usuario (features/account/user-menu.js): cuenta, configuración, cambiar usuario y CERRAR SESIÓN -->
+      <div class="user-menu" id="userMenu" role="menu" aria-label="Cuenta" hidden>
+        <div class="um-head">
+          <span class="um-avatar" id="umAvatar" aria-hidden="true">—</span>
+          <div><strong id="umName">—</strong><small id="umUser">—</small></div>
+        </div>
+        <button type="button" class="um-item" role="menuitem" id="umAccount">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Mi cuenta y apariencia
+        </button>
+        <button type="button" class="um-item" role="menuitem" id="umConfig">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Centro de configuración
+        </button>
+        <div class="um-sep" role="separator"></div>
+        <button type="button" class="um-item" role="menuitem" id="umSwitch">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Cambiar de usuario
+        </button>
+        <button type="button" class="um-item um-danger" role="menuitem" id="umLogout">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Cerrar sesión
+        </button>
+      </div>
+    </div>
   </div>
 
   <div class="screens">
@@ -1296,6 +1155,11 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
           <div class="screen-title">Preparación del día operativo</div>
           <div class="screen-sub">Carga las 5 fuentes del día — SmartDispatch valida y cruza todo automáticamente.</div>
         </div>
+        <!-- Día operativo (se sugiere HOY: features/work-day.js) + carga automática desde las carpetas configuradas -->
+        <div class="prep-day">
+          <label class="prep-day-field" for="bridgeDate"><span>Día operativo</span><input type="date" id="bridgeDate"></label>
+          <button type="button" class="btn btn-amber" id="btnBridgeLoad">Buscar y cargar</button>
+        </div>
         <!-- Modo de carga: sin macro siempre; macro solo como excepción (ui.js → applySourceMode). -->
         <div class="mode-note" id="modeNote">
           <button type="button" class="mode-note-link" id="btnUseMacro">Usar modo macro (solo casos puntuales)</button>
@@ -1305,6 +1169,13 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
           </div>
         </div>
       </div>
+
+      <!-- Carpetas: el estado se pinta desde features/folders/folder-panel.js; configurarlas vive en «Configuración» -->
+      <div class="prep-folders" id="prepFolders" data-tone="warn">
+        <span class="chip-state"><span data-text>Carpetas…</span></span>
+        <button type="button" class="link-btn" data-open-screen="config">Configurar carpetas</button>
+      </div>
+      <div class="msg-box" id="bridgeMsg" role="alert" hidden></div>
 
       <!-- Aviso: día operativo ya procesado -->
       <div class="today-banner hidden" id="todayBanner">
@@ -1328,179 +1199,102 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
       </div>
       <div class="err-log" id="errLog"><div class="err-log-inner" id="errLogInner"></div></div>
 
-      <div class="prep-grid" id="prepGrid">
-        <!-- CARGA AUTOMATICA DEL DIA (dic-2026): busca ruteo, status y PDFs en las CARPETAS que el
-             usuario eligio una vez (features/folders/) y, si hay Bridge (opcional, carpeta bridge/),
-             tambien facturacion/WTMS. Todo entra por los mismos manejadores que el arrastre manual.
-             Ver features/bridge/bridge-panel.js. -->
-        <section class="bridge-card" id="bridgeCard" aria-label="Cargar el día desde tus carpetas">
-          <div class="hero-main">
-            <div class="hero-copy">
-              <!-- MODO setup (faltan carpetas): invita a configurar una vez. Ver features/folders/folder-panel.js -->
-              <div class="only-setup">
-                <span class="hero-ribbon">Recomendado</span>
-                <h2 class="hero-title">Configura una vez, olvídate</h2>
-                <p class="hero-sub">Elige tus carpetas <b>una sola vez</b> y cada día cargas ruteo, status, PDFs y facturación con <b>un clic</b>. La app las recuerda hasta que cambie el año o una carpeta.</p>
-                <ul class="hero-perks">
-                  <li>Sin buscar archivos en cada sesión</li>
-                  <li>Sin arrastrar: solo el reporte WTMS</li>
-                  <li>Tú eliges dónde está cada cosa</li>
-                </ul>
-                <div class="hero-progress">
-                  <div class="hero-bar" id="folderBar" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" aria-labelledby="folderProgressText"><span></span></div>
-                  <span id="folderProgressText" aria-live="polite">0 de 4 carpetas elegidas</span>
-                </div>
-              </div>
-              <!-- MODO ready (las 4 carpetas elegidas): compacto; el protagonista pasa a ser el WTMS. -->
-              <div class="only-ready">
-                <span class="hero-ribbon hero-ribbon-ok" id="heroReadyRibbon">Configurado</span>
-                <h2 class="hero-title" id="heroReadyTitle">Todo listo para cargar el día</h2>
-                <ul class="hero-chips" id="folderChips"></ul>
-                <p class="hero-sub" id="heroReadySub">Solo falta arrastrar el reporte WTMS.</p>
-              </div>
-            </div>
-            <div class="hero-action">
-              <label class="bridge-date">Día <input type="date" id="bridgeDate"></label>
-              <button type="button" class="btn btn-amber" id="btnBridgeLoad">Buscar y cargar</button>
-            </div>
+      <section class="card src-card" aria-labelledby="srcTitle">
+        <div class="src-head">
+          <div>
+            <h2 id="srcTitle">Estado de las fuentes</h2>
+            <span class="src-summary" id="srcSummary" aria-live="polite">0 de 5 cargadas</span>
           </div>
-          <div class="bridge-msg" id="bridgeMsg" role="alert" hidden></div>
-          <ul class="bridge-list" id="bridgeList" aria-live="polite"></ul>
-          <details class="bridge-setup" id="folderSetup">
-            <summary id="folderSetupSummary">Mis carpetas</summary>
-            <p>Elige cada carpeta <b>una sola vez</b> en este equipo: la app la recuerda. En la ventana que se abre puedes <b>pegar la ruta completa</b> en la barra de direcciones. Al cargar, Edge pregunta si puede leerla: elige <b>Permitir</b> (y, si te lo ofrece, <b>Permitir en cada visita</b> para que no vuelva a preguntar).</p>
-            <p class="bridge-msg" id="folderMsg" role="alert" data-type="err" hidden></p>
-            <ul class="folder-list" id="folderList"></ul>
-          </details>
-          <details class="bridge-setup" id="bridgeSetup">
-            <summary id="bridgeSetupSummary">Avanzado: conectar con el Bridge (opcional)</summary>
-            <p>Solo si aún usas el Bridge (el WTMS de Descargas): abre <b>Iniciar SmartDispatch Bridge.cmd</b> (carpeta <code>bridge</code>) y pega su token aquí una sola vez. No hace falta para lo de todos los días.</p>
-            <div class="bridge-setup-row">
-              <label>Token <input type="password" id="bridgeToken" autocomplete="off" spellcheck="false"></label>
-              <label>Puerto <input type="number" id="bridgePort" min="1024" max="65535"></label>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnBridgeSave">Guardar</button>
-            </div>
-          </details>
-        </section>
-        <!-- WTMS: siempre se arrastra (se descarga a mano de WTMS), por eso vive FUERA de la carga manual
-             plegable. Con las carpetas listas (data-prep="ready") es lo unico protagonista. -->
-        <div class="up-card up-card-wtms" id="dropWTMS">
-          <input type="file" id="fileWTMS" accept=".csv" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%">
-          <div class="up-ico">&#128752;</div>
-          <div class="up-wtms-body">
-            <div class="up-title">Reporte WTMS</div>
-            <div class="up-sub" id="wtmsSub">Archivo .csv</div>
-            <div class="up-origin only-ready">Es lo único que se arrastra: descárgalo de WTMS y suéltalo aquí.</div>
-          </div>
-          <div class="up-status" id="wtmsStatus">Arrastra o haz clic</div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnSrcReset">Reiniciar fuentes</button>
         </div>
-        <!-- CARGA MANUAL (plegable): con las carpetas elegidas se pliega; si una fuente no se pudo cargar
-             sola, bridge-panel.js la abre. Sigue siendo el respaldo de siempre. -->
-        <details class="manual-sources" id="manualSources" open>
-          <summary><span class="only-setup">O carga a mano: arrastra tus archivos</span><span class="only-ready">Carga manual (por si una carpeta falla)</span></summary>
-          <div class="manual-grid">
-        <!-- CARPETA PRIMERO (nov-2026): la carpeta del día es la opción
-             recomendada — botón principal + arrastrar la carpeta (ver
-             events.js → setupDrop, que ahora recorre carpetas). Los
-             archivos sueltos quedan como opción secundaria. Botones
-             reales (no <label>) para que funcionen con teclado. -->
-        <div class="up-card up-card-hero" id="dropPDF">
-          <div class="up-ico">&#128193;</div>
-          <div class="up-hero-body">
-            <div class="up-title">PDFs de cargas <span class="up-reco">Carpeta completa del día</span></div>
-            <div class="up-sub" id="pdfSub">Selecciona o arrastra la carpeta completa — ida y retorno se separan solos</div>
-            <div class="up-hero-actions">
-              <button type="button" class="btn btn-amber" id="btnPickPDFFolder">&#128193; Seleccionar carpeta del día</button>
-              <button type="button" class="up-files-pick" id="btnPickPDFFiles">o elegir archivos sueltos</button>
-            </div>
-            <div class="up-status" id="pdfStatus">Esperando carpeta</div>
+        <ul class="src-table" id="bridgeList" aria-label="Estado de cada fuente">
+        <li class="src-row" id="dropXLS" data-kind="ruteo">
+          <span class="src-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
+          <div class="src-main">
+            <div class="src-name"><strong id="xlsTitle">Ruteo</strong><span class="chip-state src-recon" id="xlsRecon" hidden></span></div>
+            <div class="src-sub" id="xlsSub">Hoja RUTEO NUEVO del ESTATUS RUTAS</div>
+            <div class="src-origin" data-origin></div>
           </div>
+          <span class="chip-state src-status" id="xlsStatus">Pendiente</span>
+          <div class="src-actions"><button type="button" class="btn btn-ghost btn-sm" data-load="fileXLS"><span class="when-wait">Cargar archivo</span><span class="when-done">Reemplazar</span></button></div>
+          <input type="file" id="fileXLS" accept=".xlsx,.xls" hidden>
+        </li>
+        <li class="src-row" id="dropDESP" data-kind="status">
+          <span class="src-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/></svg></span>
+          <div class="src-main">
+            <div class="src-name"><strong>Status de despacho</strong></div>
+            <div class="src-sub" id="despSub">STATUS del mes (.xlsm): toma la hoja del día del ruteo</div>
+            <div class="src-origin" data-origin></div>
+          </div>
+          <span class="chip-state src-status" id="despStatus">Pendiente</span>
+          <div class="src-actions"><button type="button" class="btn btn-ghost btn-sm" data-load="fileDESP"><span class="when-wait">Cargar archivo</span><span class="when-done">Reemplazar</span></button></div>
+          <input type="file" id="fileDESP" accept=".xlsm,.xlsx,.xls" aria-label="Subir el STATUS de despacho del mes" hidden>
+          <div class="src-extra">
+            <div class="desp-file">Archivo: <span id="despFileName">ninguno todavía</span></div>
+            <div class="paste-cols" aria-label="Columnas que se leen del Status">
+              <span class="pcol pcol-key">B · RUTA</span>
+              <span class="pcol pcol-val">U · H. DESP</span>
+              <span class="pcol pcol-val">W · ID MASTER</span>
+              <span class="pcol pcol-val">AF · SALIDA (caseta)</span>
+              <span class="pcol pcol-val">AH · USUARIO WTMS</span>
+            </div>
+            <div class="desp-sheet" id="despSheetRow" hidden>
+              <label for="despSheet">Día operativo</label>
+              <select id="despSheet"></select>
+            </div>
+            <details class="desp-manual" id="despManual">
+              <summary>¿No tienes el archivo? Pégalo manualmente</summary>
+              <textarea class="paste-ta" id="pasteArea" aria-label="Pegar el Status desde Excel" placeholder="Copia la hoja del día desde la columna A, con el encabezado → Ctrl+V aquí"></textarea>
+              <div class="paste-actions">
+                <button class="btn btn-primary btn-sm" id="btnParse">&#9654; Procesar</button>
+              </div>
+            </details>
+            <div class="paste-actions">
+              <button class="btn btn-ghost btn-sm" id="btnPasteClear">&#10005; Limpiar</button>
+            </div>
+            <div class="paste-status" id="pasteSt" role="status" aria-live="polite"></div>
+            <div class="paste-preview" id="pastePreview">
+              <table><thead id="ppHead"></thead><tbody id="ppBody"></tbody></table>
+            </div>
+          </div>
+        </li>
+        <li class="src-row" id="dropPDF" data-kind="pdfs">
+          <span class="src-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
+          <div class="src-main">
+            <div class="src-name"><strong>PDFs de cargas</strong><span class="chip-state src-recon" id="pdfRecon" hidden></span></div>
+            <div class="src-sub" id="pdfSub">Carpeta completa del día — ida y retorno se separan solos</div>
+            <div class="src-origin" data-origin></div>
+          </div>
+          <span class="chip-state src-status" id="pdfStatus">Pendiente</span>
+          <div class="src-actions"><button type="button" class="btn btn-ghost btn-sm" id="btnPickPDFFolder" data-load="filePDFFolder"><span class="when-wait">Carpeta del día</span><span class="when-done">Agregar carpeta</span></button><button type="button" class="btn btn-link btn-sm" id="btnPickPDFFiles" data-load="filePDF"><span class="when-wait">Archivos sueltos</span><span class="when-done">Agregar archivos</span></button></div>
           <input type="file" id="filePDF" multiple accept=".pdf" hidden>
           <input type="file" id="filePDFFolder" webkitdirectory multiple hidden>
-        </div>
-        <div class="up-card" id="dropXLS">
-          <input type="file" id="fileXLS" accept=".xlsx,.xls" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%">
-          <div class="up-ico">📊</div>
-          <div class="up-title" id="xlsTitle">Ruteo</div>
-          <div class="up-sub" id="xlsSub">Hoja RUTEO NUEVO del ESTATUS RUTAS</div>
-          <div class="up-status" id="xlsStatus">Arrastra o haz clic</div>
-        </div>
-        <div class="up-card" id="dropMONTOS">
-          <input type="file" id="fileMONTOS" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%">
-          <div class="up-ico">&#128178;</div>
-          <div class="up-title">Reporte de Facturación</div>
-          <div class="up-sub" id="montosSub">Reporte de mainframe (monto por factura)</div>
-          <!-- NUEVO (oct-2026): aclara de dónde sale este archivo en
-               concreto -- a diferencia de las otras 4 fuentes (que el
-               usuario arma/exporta él mismo), este lo manda QA al
-               cierre del día por correo; ver docs/FUENTES_DE_DATOS.md
-               para el resumen completo de las 5 fuentes. -->
-          <div class="up-origin" title="Lo envía QA por correo al cierre del día operativo.">&#128194; Carpeta EMAIL_PROD · lo manda QA al cierre del día</div>
-          <div class="up-status" id="montosStatus">Arrastra o haz clic</div>
-        </div>
+        </li>
+        <li class="src-row" id="dropWTMS" data-kind="wtms">
+          <span class="src-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg></span>
+          <div class="src-main">
+            <div class="src-name"><strong>Reporte WTMS</strong></div>
+            <div class="src-sub" id="wtmsSub">Archivo .csv — descárgalo de WTMS (es lo único que se carga a mano)</div>
+            <div class="src-origin" data-origin></div>
+          </div>
+          <span class="chip-state src-status" id="wtmsStatus">Pendiente</span>
+          <div class="src-actions"><button type="button" class="btn btn-ghost btn-sm" data-load="fileWTMS"><span class="when-wait">Cargar archivo</span><span class="when-done">Reemplazar</span></button></div>
+          <input type="file" id="fileWTMS" accept=".csv" hidden>
+        </li>
+        <li class="src-row" id="dropMONTOS" data-kind="facturacion">
+          <span class="src-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 2h16v20l-3-2-3 2-3-2-3 2-4-2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span>
+          <div class="src-main">
+            <div class="src-name"><strong>Reporte de Facturación</strong></div>
+            <div class="src-sub" id="montosSub">Reporte de mainframe (monto por factura) · lo manda QA al cierre del día</div>
+            <div class="src-origin" data-origin></div>
+          </div>
+          <span class="chip-state src-status" id="montosStatus">Pendiente</span>
+          <div class="src-actions"><button type="button" class="btn btn-ghost btn-sm" data-load="fileMONTOS"><span class="when-wait">Cargar archivo</span><span class="when-done">Reemplazar</span></button></div>
+          <input type="file" id="fileMONTOS" hidden>
+        </li>
+        </ul>
+      </section>
 
-        <div class="up-card up-card-paste" id="dropDESP">
-          <div class="up-card-paste-hd">
-            <div class="up-ico">&#128203;</div>
-            <div>
-              <div class="up-title">Status de despacho</div>
-              <div class="up-sub" id="despSub">Sube el STATUS del mes (.xlsm): toma la hoja del día del ruteo</div>
-            </div>
-            <div class="up-status" id="despStatus">Arrastra o haz clic</div>
-          </div>
-          <!-- Columnas FIJAS por posición (DESP_COLS en core/constants.js) -->
-          <div class="paste-cols" aria-label="Columnas que se leen del Status">
-            <span class="pcol pcol-key">B · RUTA</span>
-            <span class="pcol pcol-val">U · H. DESP</span>
-            <span class="pcol pcol-val">W · ID MASTER</span>
-            <span class="pcol pcol-val">AF · SALIDA (caseta)</span>
-            <span class="pcol pcol-val">AH · USUARIO WTMS</span>
-          </div>
-          <div class="desp-file">
-            <input type="file" id="fileDESP" accept=".xlsm,.xlsx,.xls" aria-label="Subir el STATUS de despacho del mes">
-            <span aria-hidden="true">&#128194;</span> <span id="despFileName">Arrastra aquí el STATUS del mes o haz clic</span>
-          </div>
-          <div class="desp-sheet" id="despSheetRow" hidden>
-            <label for="despSheet">Día operativo</label>
-            <select id="despSheet"></select>
-          </div>
-          <details class="desp-manual" id="despManual">
-            <summary>¿No tienes el archivo? Pégalo manualmente</summary>
-            <textarea class="paste-ta" id="pasteArea" aria-label="Pegar el Status desde Excel" placeholder="Copia la hoja del día desde la columna A, con el encabezado → Ctrl+V aquí"></textarea>
-            <div class="paste-actions">
-              <button class="btn btn-primary btn-sm" id="btnParse">▶ Procesar</button>
-            </div>
-          </details>
-          <div class="paste-actions">
-            <button class="btn btn-ghost btn-sm" id="btnPasteClear">&#10005; Limpiar</button>
-          </div>
-          <div class="paste-status" id="pasteSt" role="status" aria-live="polite"></div>
-          <div class="paste-preview" id="pastePreview">
-            <table><thead id="ppHead"></thead><tbody id="ppBody"></tbody></table>
-          </div>
-        </div>
-          </div>
-        </details>
-      </div>
-
-      <!-- Vista contraída — se muestra automáticamente cuando las fuentes ya están cargadas.
-           (nov-2026) Va ANTES de la validación: resumen → resultado → Continuar. -->
-      <div class="prep-collapsed" id="prepCollapsed" style="display:none">
-        <div class="prep-collapsed-ico">&#10003;</div>
-        <div class="prep-collapsed-txt"><strong id="prepCollapsedTitle">Fuentes procesadas · <span id="prepCollapsedTime"></span></strong><span>Revisa el resultado de la validación y continúa a Correcciones</span></div>
-        <div class="prep-chips" id="prepChips"></div>
-        <button class="btn btn-ghost btn-sm" id="btnPrepReset">Reemplazar archivos</button>
-      </div>
-
-      <!-- ── VALIDACIÓN DE FUENTES — Excel vs PDF (NUEVO, ago-2026) ──
-           Oculta por defecto hasta que haya algo que comparar (ver
-           events/events.js → triggerMerge() y
-           features/source-check.js). Puramente informativa: nunca
-           bloquea "Continuar a Correcciones" ni la exportación, sin
-           importar el estado que muestre.
-           CAMBIO (nov-2026): banner de estado a todo color (.sc-ok /
-           .sc-warn) en vez de una pill chica — el resultado se nota a la
-           primera; role="status" lo anuncia a lectores de pantalla. -->
       <div class="sc-banner" id="sourceCheckCard" role="status" aria-live="polite" style="display:none">
         <div class="sc-main">
           <div class="sc-icon" id="scIcon" aria-hidden="true"></div>
@@ -1536,6 +1330,60 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
          tienen incidencias), pero se accede desde Administración
          (ver botón "📋 Mesa de Trabajo" con data-admin-goto="table"
          más abajo) en vez de ser un paso obligatorio del stepper. -->
+    <!-- ══════════ CENTRO DE CONFIGURACIÓN ══════════ -->
+    <section class="screen" data-screen="config">
+      <div class="screen-hd">
+        <div>
+          <div class="eyebrow">Ajustes de este equipo</div>
+          <div class="screen-title">Centro de configuración</div>
+          <div class="screen-sub">Elige una vez dónde vive cada fuente y la app la recuerda. Aquí ves qué mes y qué archivo está usando cada una.</div>
+        </div>
+      </div>
+
+      <div class="setup-banner" id="cfgBanner" data-tone="warn" role="status" aria-live="polite">
+        <div>
+          <strong id="cfgBannerTitle">Revisando tus carpetas…</strong>
+          <small id="cfgBannerSub"></small>
+          <div class="setup-dots" id="cfgDots" aria-hidden="true"></div>
+        </div>
+        <button type="button" class="btn btn-primary" id="cfgBannerAction" hidden>Configurar ahora</button>
+      </div>
+
+      <section class="card cfg-card rise" aria-labelledby="cfgMonthTitle" style="--i:0">
+        <h2 id="cfgMonthTitle">Mes y día en uso</h2>
+        <div class="cfg-stats">
+          <div class="cfg-stat"><span>Día operativo</span><strong id="cfgDay">—</strong></div>
+          <div class="cfg-stat"><span>Mes en uso</span><strong id="cfgMonthName">—</strong></div>
+          <div class="cfg-stat"><span>Semana fiscal</span><strong id="cfgWeek">—</strong></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="cfgChangeDay">Cambiar día</button>
+        </div>
+        <p class="cfg-note">Se sugiere HOY y se cambia en Preparación. Cada fuente busca en la carpeta de ese mes: ruteo y status por mes, PDFs por semana fiscal.</p>
+      </section>
+
+      <section class="card cfg-card rise" aria-labelledby="cfgFoldersTitle" style="--i:1">
+        <h2 id="cfgFoldersTitle">Fuentes: dónde vive cada una</h2>
+        <p class="cfg-note">Elige cada carpeta <b>una sola vez</b> en este equipo. En la ventana puedes <b>pegar la ruta completa</b> en la barra de direcciones. Edge pide permiso de lectura una vez por sesión: elige <b>Permitir</b> (y, si te la ofrece, «Permitir en cada visita»). El reporte WTMS es lo único que se carga a mano.</p>
+        <p class="msg-box" id="folderMsg" role="alert" data-type="err" hidden></p>
+        <ul class="cfg-list" id="folderList"></ul>
+      </section>
+
+      <section class="card cfg-card rise" aria-labelledby="cfgLookTitle" style="--i:2">
+        <h2 id="cfgLookTitle">Apariencia</h2>
+        <p class="cfg-note">Tema claro u oscuro y la intensidad de los efectos del mes (luces, partículas, ornamentos). Los colores son siempre los de Walmart.</p>
+        <button type="button" class="btn btn-ghost btn-sm" id="cfgAppearance">Abrir «Mi cuenta y apariencia»</button>
+      </section>
+
+      <details class="card cfg-card cfg-advanced rise" id="bridgeSetup" style="--i:3">
+        <summary id="bridgeSetupSummary">Avanzado: conectar con el Bridge (opcional)</summary>
+        <p class="cfg-note">Solo si aún usas el Bridge (el WTMS de Descargas): abre <b>Iniciar SmartDispatch Bridge.cmd</b> (carpeta <code>bridge</code>) y pega su token aquí una sola vez. No hace falta para lo de todos los días.</p>
+        <div class="cfg-bridge-row">
+          <label>Token <input type="password" id="bridgeToken" autocomplete="off" spellcheck="false"></label>
+          <label>Puerto <input type="number" id="bridgePort" min="1024" max="65535"></label>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnBridgeSave">Guardar</button>
+        </div>
+      </details>
+    </section>
+
     <section class="screen" data-screen="table">
       <div class="screen-hd">
         <div>

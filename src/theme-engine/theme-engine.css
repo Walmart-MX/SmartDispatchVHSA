@@ -150,10 +150,10 @@ html[data-int="2"] .topbar {
   box-shadow: 0 2px 20px rgba(0,0,0,.2), 0 1px 0 var(--brand-accent);
 }
 
-html[data-int="2"] .up-card {
+html[data-int="2"] :is(.src-row, .cfg-row) {
   border-color: color-mix(in srgb, var(--brand-accent) 22%, var(--border));
 }
-html[data-int="2"] .up-card:hover {
+html[data-int="2"] :is(.src-row, .cfg-row):hover {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-accent) 28%, transparent), var(--shadow-md);
 }
 
@@ -234,9 +234,9 @@ html[data-int="2"][data-theme="dark"] .btn-primary {
   --navy: #05070A;
   --navy-2: #0B0F14;
   background:
-    radial-gradient(1100px circle at 12% -10%, color-mix(in srgb, var(--t-accent, #F5A623) 32%, transparent), transparent 60%),
-    radial-gradient(900px circle at 105% 110%, color-mix(in srgb, var(--t-accent2, #1E9E6B) 28%, transparent), transparent 55%),
-    linear-gradient(160deg, var(--t-tint, #0B1D33) 0%, #020305 100%);
+    radial-gradient(1100px circle at 12% -10%, color-mix(in srgb, var(--t-accent, #FFC220) 32%, transparent), transparent 60%),
+    radial-gradient(900px circle at 105% 110%, color-mix(in srgb, var(--t-accent2, #2A8703) 28%, transparent), transparent 55%),
+    linear-gradient(160deg, var(--t-tint, #001E60) 0%, #020305 100%);
   overflow: hidden;
 }
 #authAmbient, #authStrip, .auth-ornament {
@@ -275,7 +275,7 @@ html[data-int="2"][data-theme="dark"] .btn-primary {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(520px circle at 50% 40%, color-mix(in srgb, var(--t-accent, #F5A623) 16%, transparent), transparent 70%);
+  background: radial-gradient(520px circle at 50% 40%, color-mix(in srgb, var(--t-accent, #FFC220) 16%, transparent), transparent 70%);
   animation: authAuraBreathe 6s ease-in-out infinite;
   pointer-events: none;
 }
@@ -284,7 +284,7 @@ html[data-int="2"][data-theme="dark"] .btn-primary {
 /* Ornamento gigante — MISMO renderOrnaments() del topbar, reescalado
    por CSS a un tamaño de vitrina y corrido del centro exacto (donde
    quedaría tapado por #authBox) hacia la esquina superior derecha. */
-.auth-ornament { color: var(--t-accent, #F5A623); overflow: hidden; }
+.auth-ornament { color: var(--t-accent, #FFC220); overflow: hidden; }
 .auth-ornament .tb-orn-layer {
   position: absolute;
   /* Anclado al borde derecho de #authBox (.modal-box mide 400px en
@@ -301,7 +301,7 @@ html[data-int="2"][data-theme="dark"] .btn-primary {
      --orn-n glifos (ornaments.js): 1, 2 o 3 emoji ocupan el mismo ancho. */
   font-size: calc(min(38vmin, 300px) / var(--orn-n, 1));
   line-height: 1;
-  filter: drop-shadow(0 0 48px var(--t-accent, #F5A623));
+  filter: drop-shadow(0 0 48px var(--t-accent, #FFC220));
 }
 
 /* La tira decorativa recorre el borde inferior en vez del filo del
@@ -314,8 +314,8 @@ html[data-int="2"][data-theme="dark"] .btn-primary {
    activo, y el logo pulsa suavemente con --brand-accent (igual acento
    de marca que ya usa el resto de la app — sección 7). */
 #authBox {
-  box-shadow: var(--shadow-lg), 0 0 70px color-mix(in srgb, var(--t-accent, #F5A623) 32%, transparent);
-  border-color: color-mix(in srgb, var(--t-accent, #F5A623) 30%, var(--border));
+  box-shadow: var(--shadow-lg), 0 0 70px color-mix(in srgb, var(--t-accent, #FFC220) 32%, transparent);
+  border-color: color-mix(in srgb, var(--t-accent, #FFC220) 30%, var(--border));
 }
 /* #authBox .modal-logo-mark (no .modal-logo-mark a secas): el modal de
    Configuración reutiliza la MISMA clase para su logo y NO debe

@@ -9,13 +9,8 @@
 export default {
   id: 'oct',
   label: 'Halloween',
-  prefers: 'dark',
   tokens: {
     accent: '#FF7A1A',
-    accent2: '#9B6BFF',
-    tint: '#150C26',
-    wash: '#EBDDFB',
-    washD: '#34125C',
   },
   ambient: {
     glow: ['#FF7A1A', '85% -20%'],

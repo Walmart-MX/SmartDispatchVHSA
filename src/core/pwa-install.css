@@ -21,7 +21,7 @@
   position:fixed; inset:0; z-index:99999;
   display:flex; align-items:center; justify-content:center;
   padding:24px;
-  background:rgba(11,29,51,.82);
+  background:rgba(0,30,96,.82);
   backdrop-filter:blur(6px);
   opacity:0;
   transition:opacity .25s ease;
@@ -34,7 +34,7 @@
   max-width:420px; width:100%;
   background:var(--surface, #fff);
   border-radius:var(--r-lg, 18px);
-  box-shadow:var(--shadow-lg, 0 20px 60px rgba(11,29,51,.35));
+  box-shadow:var(--shadow-lg, 0 20px 60px rgba(0,30,96,.35));
   padding:32px 28px;
   animation:celebratePop var(--dur-slow, 320ms) cubic-bezier(.2,.9,.3,1.2);
 }
@@ -47,7 +47,7 @@
 }
 .sd-gate-icon-wrap::before{
   content:''; position:absolute; inset:-12px; border-radius:50%;
-  background:radial-gradient(circle, rgba(245,166,35,.38), transparent 70%);
+  background:radial-gradient(circle, rgba(255,194,32,.38), transparent 70%);
   animation:sdIconGlow 2.4s ease-in-out infinite;
 }
 @keyframes sdIconGlow{
@@ -59,7 +59,7 @@
 /* Remate de éxito (instalación aceptada) — el halo pasa de ambar a
    verde y se expande una sola vez en vez de respirar en loop. */
 .sd-gate-card.is-success .sd-gate-icon-wrap::before{
-  background:radial-gradient(circle, rgba(30,158,107,.45), transparent 70%);
+  background:radial-gradient(circle, rgba(42,135,3,.45), transparent 70%);
   animation:sdIconBurst .6s ease-out 1;
 }
 @keyframes sdIconBurst{
@@ -72,8 +72,8 @@
 .sd-gate-badge{
   display:inline-block;
   background:linear-gradient(100deg,
-    var(--amber-deep,#C97C0E) 0%, var(--amber,#F5A623) 40%,
-    #fff 50%, var(--amber,#F5A623) 60%, var(--amber-deep,#C97C0E) 100%);
+    var(--amber-deep,#E5A900) 0%, var(--amber,#FFC220) 40%,
+    #fff 50%, var(--amber,#FFC220) 60%, var(--amber-deep,#E5A900) 100%);
   background-size:220% 100%;
   color:#2A1B00; font-family:var(--ui, 'Inter', sans-serif);
   font-size:10.5px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
@@ -108,12 +108,12 @@
   cursor:pointer; text-decoration:none; white-space:nowrap;
 }
 .sd-gate-btn-primary{
-  background:var(--amber, #F5A623); color:var(--navy, #0B1D33);
+  background:var(--amber, #FFC220); color:var(--navy, #001E60);
 }
 .sd-gate-btn-primary:hover{ filter:brightness(1.05); }
 .sd-gate-btn-ghost{
   background:transparent; color:var(--text-3, #64708C);
-  border:1px solid var(--border, rgba(11,29,51,.15));
+  border:1px solid var(--border, rgba(0,30,96,.15));
 }
 .sd-gate-btn-ghost:hover{ color:var(--text, #0B1526); }
 

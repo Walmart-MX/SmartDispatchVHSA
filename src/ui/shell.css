@@ -1,0 +1,144 @@
+/**
+ * ui/shell.css — IDENTIDAD WALMART del cascarón de la app (dic-2026).
+ * Se carga DESPUÉS de los tokens (index.html) y antes de las hojas de Preparación/Configuración.
+ * Lo que vive aquí es transversal: barra superior, cabecera de cada pantalla («hero»), botones,
+ * chips de estado, avisos y el menú de usuario. Los tokens (--navy, --amber…) mantienen su nombre.
+ */
+
+/* ── Foco visible (WCAG 2.2 AA): una sola regla para todo lo interactivo ── */
+:where(button, a, summary, input, select, textarea, [tabindex]):focus-visible{
+  outline:3px solid var(--blue);outline-offset:2px;border-radius:6px;
+}
+.topbar :where(button, a, [tabindex]):focus-visible{outline-color:var(--amber)}
+
+/* ── Fondo de la app: degradado suave arriba, como el Centro de control ── */
+body{background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 7%,var(--paper)) 0,var(--paper) 340px) no-repeat,var(--paper)}
+
+/* ── Barra superior ── */
+.topbar{box-shadow:0 2px 14px rgba(0,30,96,.35)}
+.brand{color:#fff;text-decoration:none}
+.brand-mark{background:none;box-shadow:none;width:30px;height:30px;font-size:0}
+.spark{width:28px;height:28px;fill:var(--amber);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.brand:hover .spark{transform:rotate(90deg) scale(1.1)}
+.brand-word{font-weight:700;letter-spacing:.1px}
+.step-label{font-size:12px}
+
+/* Pastilla del día (como el «12 DICIEMBRE 2026» del Centro de control) y botón Configuración */
+.tb-day,.tb-cfg{display:inline-flex;align-items:center;gap:6px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap;
+  padding:6px 14px;transition:transform .2s,background .2s,border-color .2s}
+.tb-day{background:var(--amber);color:#001E60}
+.tb-day:hover{background:#FFD24D;transform:translateY(-1px)}
+.tb-cfg{color:#fff;border:1px solid rgba(255,255,255,.4);font-weight:600}
+.tb-cfg:hover,.tb-cfg[aria-current="page"]{background:rgba(255,255,255,.16)}
+.tb-cfg svg,.tb-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Menú de usuario: el nombre deja de ser decoración y abre el menú (cuenta, configuración, salir) */
+.tb-user-wrap{position:relative}
+.tb-user{display:flex;align-items:center;gap:8px;border-radius:999px;padding:4px 10px 4px 4px;background:rgba(255,255,255,.1);color:#fff;
+  transition:background .15s}
+.tb-user:hover,.tb-user[aria-expanded="true"]{background:rgba(255,255,255,.2)}
+.tb-avatar{width:26px;height:26px;border-radius:50%;background:var(--amber);color:#001E60;font-size:10.5px;font-weight:800}
+.tb-user-name{font-size:12px;font-weight:600;color:#fff;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-caret{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.tb-user[aria-expanded="true"] .tb-caret{transform:rotate(180deg)}
+.user-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:80;min-width:250px;padding:8px;border-radius:16px;
+  background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:var(--shadow-lg);animation:menuIn .16s ease-out}
+.user-menu[hidden]{display:none}
+@keyframes menuIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.um-head{display:flex;align-items:center;gap:10px;padding:8px 10px 12px;border-bottom:1px solid var(--border);margin-bottom:6px}
+.um-avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;
+  background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;flex-shrink:0}
+.um-head strong{display:block;font-size:13.5px;color:var(--text)}
+.um-head small{display:block;font-size:11.5px;color:var(--text-3)}
+.um-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 10px;border-radius:10px;font-size:13px;font-weight:600;color:var(--text);
+  transition:background .12s}
+.um-item:hover,.um-item:focus-visible{background:var(--surface-3)}
+.um-item svg{width:16px;height:16px;flex-shrink:0;stroke:var(--text-3);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.um-sep{height:1px;background:var(--border);margin:6px 4px}
+.um-item.um-danger{color:var(--red)}
+.um-item.um-danger svg{stroke:var(--red)}
+.um-item.um-danger:hover{background:var(--red-soft)}
+@media (max-width:900px){.tb-user-name,.tb-cfg span{display:none}}
+
+/* Pantallas angostas: la barra pasa a DOS filas (marca y acciones arriba, los 3 pasos abajo) en vez de desbordarse.
+   Antes los pasos desaparecían por debajo de 900 px y no había cómo ir a Correcciones. */
+@media (max-width:900px){
+  .topbar{height:auto;flex-wrap:wrap;gap:6px 10px;padding:8px 12px}
+  .stepper{display:flex;order:10;flex-basis:100%;justify-content:center;margin-left:0}
+}
+@media (max-width:560px){
+  .topbar{gap:6px}
+  .brand-word,.tb-ornament,.tb-spacer{display:none}
+  .tb-day{margin-left:auto;padding:6px 10px}   /* sin el espaciador: la pastilla empuja el resto a la derecha */
+  .tb-cfg{padding:6px 9px}
+  .tb-btn{width:30px;height:30px}
+  .step:not(.active) .step-label{display:none}
+}
+
+/* ── Cabecera de cada pantalla («hero»): degradado navy→azul con el brillo spark ── */
+.screen-hd{position:relative;overflow:hidden;isolation:isolate;align-items:center;color:#fff;border-radius:var(--r-lg);
+  padding:24px 28px;margin-bottom:20px;box-shadow:var(--shadow-md);
+  /* azul Walmart FIJO (no var(--blue)): en oscuro ese token se aclara y el texto claro del hero dejaría de leerse */
+background:linear-gradient(120deg,var(--navy) 0%,var(--navy-2) 55%,#0053E2 100%)}
+.screen-hd::before,.screen-hd::after{content:"";position:absolute;border-radius:50%;pointer-events:none;z-index:-1}
+.screen-hd::before{width:340px;height:340px;right:-90px;top:-170px;background:radial-gradient(circle,rgba(255,194,32,.55),rgba(255,194,32,0) 68%)}
+.screen-hd::after{width:220px;height:220px;left:38%;bottom:-150px;background:radial-gradient(circle,rgba(255,255,255,.18),rgba(255,255,255,0) 70%)}
+.screen-title{font-size:26px;font-weight:750;letter-spacing:-.3px;color:#fff}
+.screen-sub{color:#D6E0FF;font-size:13px;max-width:68ch}
+.screen-hd .eyebrow,[data-theme="dark"] .screen-hd .eyebrow{color:var(--amber)}
+.screen-hd .btn-ghost{background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.45)}
+.screen-hd .btn-ghost:hover:not(:disabled){background:rgba(255,255,255,.22)}
+.screen-hd .mode-note-link{color:#D6E0FF}
+
+/* ── Botones: píldora, azul Walmart, outline para lo secundario ── */
+.btn{border-radius:999px;padding:9px 20px}
+.btn-primary{background:var(--blue);color:#fff}
+[data-theme="dark"] .btn-primary{background:var(--amber);color:#001E60}
+.btn-amber{color:#001E60}
+.btn-ghost{background:var(--surface);color:var(--blue);border:1.5px solid var(--blue)}
+.btn-ghost:hover:not(:disabled){background:var(--blue-soft);filter:none;box-shadow:0 4px 12px rgba(0,83,226,.18)}
+[data-theme="dark"] .btn-ghost{color:var(--text);border-color:var(--border-2);background:transparent}
+.btn-sm{padding:6px 15px}
+
+/* ── Tarjetas ── */
+.card{border:0;box-shadow:var(--shadow-md)}
+
+/* ── Chip de estado (Conectada / Cargada / Conciliada…) y avisos ── */
+.chip-state{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap;
+  background:var(--surface-3);color:var(--text-2)}
+.chip-state::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.chip-state.ok{background:var(--green-soft);color:var(--green)}
+.chip-state.warn{background:var(--amber-soft);color:var(--amber-ink)}
+.chip-state.err{background:var(--red-soft);color:var(--red)}
+.chip-state.run::before{border-radius:50%;background:none;border:2px solid currentColor;border-top-color:transparent;width:10px;height:10px;box-sizing:border-box;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Aviso con borde de color (el «Falta configurar 2 de 5» del Centro de control) */
+.setup-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:14px 20px;margin-bottom:18px;
+  background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-md);border-left:6px solid var(--amber)}
+.setup-banner[data-tone="ok"]{border-left-color:var(--green)}
+.setup-banner[data-tone="err"]{border-left-color:var(--red)}
+.setup-banner strong{color:var(--text);font-size:14px}
+.setup-banner small{display:block;color:var(--text-3);font-size:12px;margin-top:2px}
+.setup-dots{display:flex;gap:5px;margin-top:8px}
+.setup-dots i{width:12px;height:12px;border-radius:50%;background:var(--border-2)}
+.setup-dots i.on{background:var(--green)}
+.setup-dots i.warn{background:var(--amber)}
+
+.chip-state[hidden]{display:none}
+
+/* Mensaje de una acción (cargar el día, copiar facturación…): el color dice si salió bien */
+.msg-box{padding:11px 16px;border-radius:12px;font-size:13px;font-weight:600;margin:0 0 16px;white-space:pre-line;
+  background:var(--surface);color:var(--text);border-left:5px solid var(--border-2);box-shadow:var(--shadow-sm)}
+.msg-box[hidden]{display:none}
+.msg-box[data-type="ok"]{background:var(--green-soft);color:var(--green);border-left-color:var(--green)}
+.msg-box[data-type="warn"]{background:var(--amber-soft);color:var(--amber-ink);border-left-color:var(--amber-deep)}
+.msg-box[data-type="err"]{background:var(--red-soft);color:var(--red);border-left-color:var(--red)}
+
+/* Enlaces con forma de botón */
+.link-btn,.btn-link{background:none;color:var(--blue);font-weight:700;font-size:12.5px;text-decoration:underline;padding:4px 8px;border-radius:8px}
+.link-btn:hover,.btn-link:hover{background:var(--blue-soft)}
+
+/* Entrada suave de las tarjetas (respeta prefers-reduced-motion: ya colapsa en index.html) */
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.rise{animation:rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*60ms)}

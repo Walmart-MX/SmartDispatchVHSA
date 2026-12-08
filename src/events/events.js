@@ -9,23 +9,22 @@
  * CAMBIO (rediseño Mesa de Trabajo/Preparación — mockup jul-2026):
  *   La pantalla de Preparación reemplaza la barra de pipeline (3/4 pasos
  *   con pipeStep1..4) y los badges sueltos (pdfBadge/xlsBadge/bdgDesp)
- *   por 4 tarjetas de fuente ("up-card"). Los handlers de cada fuente ya
+ *   por las filas de la tabla de fuentes (".src-row"). Los handlers de cada fuente ya
  *   no llaman UI.setBadge()/UI.setDZDone()/UI.setPipeStep() (retirados
  *   de ui.js, sus IDs de destino no existen en el nuevo HTML) — ahora
  *   llaman UI.setSourceStatus(key, done, statusText, subText), un único
  *   método que actualiza la tarjeta completa. triggerMerge() reemplaza
  *   UI.renderSourceGate(missing) (nunca definido en ui.js — gap
- *   detectado durante el rediseño) por UI.updatePrepView(missing), que
- *   además colapsa/expande la grilla de Preparación según
- *   Events.checkSources().ok.
+ *   detectado durante el rediseño) por UI.renderSourceSummary(), que
+ *   resume la tabla de fuentes de Preparación («3 de 5 cargadas»).
  *
  * CAMBIO (jul-2026 — feedback visual de carga/procesamiento):
  *   handlePDFs/handleXLS/handleWTMS ahora alternan UI.setSourceProcessing
  *   (key, true/false) alrededor de la lectura async del archivo, siempre
  *   dentro de un try/finally — así la animación de "respiración" de la
- *   tarjeta (ver index.html, .up-card.processing) se apaga sin importar
+ *   tarjeta (ver sources.css, .src-row.processing) se apaga sin importar
  *   si la lectura terminó en éxito o en error. La animación de arrastre
- *   (.up-card.drag) no requiere cambios aquí: Events.setupDrop ya
+ *   (.src-row.drag) no requiere cambios aquí: Events.setupDrop ya
  *   alternaba esa clase, lo único que faltaba era el CSS (ver index.html).
  *
  * CAMBIO (jul-2026 — administración de catálogos maestros fila por fila):
@@ -193,9 +192,10 @@
  *     nuevo y solo reemplaza State.pdfData si al menos un PDF del lote
  *     se procesó bien (si todo falla se conservan los anteriores). El
  *     checkbox se desmarca solo tras cada carga.
- *   El mensaje de estado de la tarjeta PDF ahora refleja el ACUMULADO
- *   (rutas/entregas en memoria), no solo el lote actual. Ver también
- *   ui.js → setPrepEditMode()/_renderPdfTools() y core/app.js.
+ *   El mensaje de estado de la fila de PDFs ahora refleja el ACUMULADO
+ *   (rutas/entregas en memoria), no solo el lote actual. (dic-2026: el checkbox
+ *   #pdfReplaceAll nunca llegó al HTML del rediseño y el «modo reemplazo» se
+ *   retiró; la rama que lo consulta sigue siendo segura porque tolera su ausencia.)
  *
  *   NOTA (riesgo conocido): IncidentStore.sync('cita_unrecognized',
  *   ['pdf'], …) auto-resuelve patrones abiertos que no aparecen en el
@@ -708,7 +708,7 @@ export const Events = {
     UI.renderSourceCheck(compareExcelPdf());
 
     const { ok, missing } = Events.checkSources();
-    UI.updatePrepView(missing);
+    UI.renderSourceSummary();
 
     if (!ok) {
       State.merged = [];
@@ -932,7 +932,7 @@ export const Events = {
 
     UI.resetFixPeak();
     UI.resetQualityBaseline();
-    UI.updatePrepView([]);
+    UI.renderSourceSummary();
     UI.renderTable();
     UI.updateStats();
     UI.setActionsEnabled(true);
@@ -967,7 +967,7 @@ export const Events = {
     if (!Autosave.restoreInto(State)) return false;
 
     UI.applySourceMode(State.mode);   // el snapshot pudo hacerse en modo macro
-    UI.updatePrepView([]);
+    UI.renderSourceSummary();
     UI.renderTable();
     UI.updateStats();
     UI.setActionsEnabled(true);

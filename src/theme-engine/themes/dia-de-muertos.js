@@ -9,13 +9,8 @@
 export default {
   id: 'nov',
   label: 'Día de Muertos',
-  prefers: 'dark',
   tokens: {
     accent: '#FFB020',
-    accent2: '#E0437F',
-    tint: '#1B0F2C',
-    wash: '#FFE9C7',
-    washD: '#4A2208',
   },
   ambient: {
     glow: ['#FF8A1F', '80% -20%'],

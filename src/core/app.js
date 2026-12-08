@@ -163,19 +163,13 @@
  *   cada celda de captura y features/incidents/inline-fix.js para la
  *   tabla de campos (INLINE_FIX).
  *
- * CAMBIO (sep-2026 — "Reemplazar fuentes" por fuente, sin reiniciar todo):
- *   #btnPrepReset (id conservado) ya NO llama a UI.resetAll(): ahora
- *   entra al modo "Reemplazar fuentes" (UI.setPrepEditMode(true)), que
- *   vuelve a mostrar la grilla de las 4 fuentes para recargar solo la
- *   que se quiera — las demás se conservan. Si ya hay correcciones
- *   manuales (State.edits), pide confirmación antes de entrar, porque
- *   volver a cruzar (runMerge) reconstruye State.merged desde cero y
- *   esas correcciones podrían perderse. Se agregan los listeners de
- *   #btnPrepEditDone ("✓ Listo" → sale del modo) y
- *   #btnPrepEditResetAll ("↺ Reiniciar las 4" → UI.resetAll() con
- *   confirmación — el comportamiento anterior de #btnPrepReset). Ver
- *   ui.js → setPrepEditMode()/updatePrepView()/_renderPdfTools() y
- *   events.js → handlePDFs() para el resto del mecanismo.
+ * CAMBIO (dic-2026 — identidad Walmart + Centro de configuración):
+ *   - La barra trae la pastilla del día operativo (WorkDay), el botón «Configuración» y un
+ *     menú en el nombre del usuario con «Cerrar sesión» (features/account/).
+ *   - goStep('config') abre el Centro de configuración (carpetas, mes en uso, copia de
+ *     facturación); no mueve el stepper porque está fuera del flujo operativo.
+ *   - Preparación es una TABLA de estado de fuentes (features/sources/): se reemplaza una
+ *     fuente con su botón «Cargar archivo»; ya no existe el «modo reemplazo» ni #btnPrepReset.
  *
  * Dependencias: todos los módulos de la aplicación.
  */
@@ -202,6 +196,11 @@ import { MODE_MACRO, MODE_SIN_MACRO } from './constants.js';
 import { ThemeEngine } from '../theme-engine/theme-engine.js';
 import { Motion } from '../theme-engine/motion.js';
 import { warnIfFiscalYearRunningOut } from './fiscal-calendar.js';
+import { UserMenu } from '../features/account/user-menu.js';
+import { signOut } from '../features/account/sign-out.js';
+import { WorkDay } from '../features/work-day.js';
+import { SourceTable } from '../features/sources/source-table.js';
+import { ConfigScreen } from '../features/config/config-screen.js';
 
 // ── Stepper — navegación entre pantallas ──
 // CAMBIO (jul-2026 — simplificación del flujo, Etapa 4): STEPS baja de
@@ -256,6 +255,9 @@ function goStep(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.dataset.screen === id));
   const idx = STEPS.findIndex(s => s.id === id);
   if (idx > -1) { currentStepIdx = idx; renderStepper(); }
+  const configButton = document.getElementById('btnConfig');
+  if (id === 'config') { configButton?.setAttribute('aria-current', 'page'); ConfigScreen.enter(); }
+  else configButton?.removeAttribute('aria-current');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -558,8 +560,7 @@ async function continueInit() {
   // Events.handlePDFs() (ver processors/pdf-trip-type.js), así que
   // comparte el mismo camino sin importar como se eligieron los archivos.
   const filePDFFolder = document.getElementById('filePDFFolder');
-  document.getElementById('btnPickPDFFolder').addEventListener('click', () => filePDFFolder.click());
-  document.getElementById('btnPickPDFFiles').addEventListener('click', () => document.getElementById('filePDF').click());
+  // Los botones «Carpeta del día» / «Archivos sueltos» abren estos inputs vía data-load (features/sources/source-table.js).
   filePDFFolder.addEventListener('change', () => {
     Events.handlePDFs([...filePDFFolder.files]);
     filePDFFolder.value = '';
@@ -570,6 +571,8 @@ async function continueInit() {
   // Status de despacho: toda la tarjeta acepta arrastrar el STATUS del mes.
   Events.setupDrop('dropDESP', 'fileDESP', files => DespachoPanel.handleFile(files));
   DespachoPanel.wire({ onChange: () => Events.triggerMerge() });
+  // Día operativo: sugiere HOY, pinta la pastilla de la barra y avisa de cada cambio (features/work-day.js).
+  WorkDay.wire();
   // Carga automatica del dia desde OneDrive/EMAIL_PROD (dic-2026): mismos manejadores que el arrastre manual.
   BridgePanel.wire({
     xls:    files => Events.handleXLS(files),
@@ -588,27 +591,12 @@ async function continueInit() {
 
   document.getElementById('btnGoTable').addEventListener('click', () => goStep('fix'));
 
-  // ── "Reemplazar fuentes" (sep-2026) — ver nota de cabecera. El id
-  // #btnPrepReset se conserva, pero ya NO reinicia todo: entra al modo
-  // por fuente. Si hay correcciones manuales registradas, se pide
-  // confirmación porque volver a cruzar reconstruye State.merged desde
-  // cero (State.edits no se limpia tras un merge, así que el aviso
-  // puede aparecer aunque esas ediciones ya se hubieran perdido).
-  document.getElementById('btnPrepReset').addEventListener('click', async () => {
-    if (State.edits.length) {
-      const ok = await ConfirmDialog.confirm({
-        title: `Ya hiciste ${State.edits.length} corrección(es) manual(es)`,
-        body: 'Al reemplazar una fuente se vuelve a cruzar todo y esas correcciones podrían perderse. ¿Continuar?',
-        confirmLabel: 'Continuar', danger: true
-      });
-      if (!ok) return;
-    }
-    UI.setPrepEditMode(true);
-  });
-  document.getElementById('btnPrepEditDone')?.addEventListener('click', () => UI.setPrepEditMode(false));
-  document.getElementById('btnPrepEditResetAll')?.addEventListener('click', async () => {
+  // ── Tabla de fuentes (Preparación): «Cargar archivo» por fila (con aviso si ya hay correcciones)
+  // y «Reiniciar fuentes». Ver features/sources/source-table.js.
+  SourceTable.wire();
+  document.getElementById('btnSrcReset').addEventListener('click', async () => {
     const ok = await ConfirmDialog.confirm({
-      title: '¿Reiniciar las 4 fuentes?', body: 'Se borrará todo lo cargado en esta sesión.',
+      title: '¿Reiniciar las fuentes?', body: 'Se borrará todo lo cargado en esta sesión.',
       confirmLabel: 'Reiniciar todo', danger: true
     });
     if (!ok) return;
@@ -647,9 +635,28 @@ async function continueInit() {
     el.addEventListener('click', () => ThemeEngine.setIntensity(el.dataset.intensity));
   });
 
-  document.getElementById('tbUser').addEventListener('click', () => {
+  // Menú del usuario (el nombre, arriba a la derecha): cuenta y apariencia, configuración,
+  // cambiar de usuario y CERRAR SESIÓN (features/account/).
+  const openAccount = () => {
     UI.openModal();
     ThemeEngine.syncControls(); // refleja Tema/Modo/Intensidad por si nada los recalculó desde el último cambio
+  };
+  UserMenu.wire({
+    account: openAccount,
+    config: () => goStep('config'),
+    switchUser: () => signOut({ switchUser: true }),
+    logout: () => signOut(),
+  });
+  // Centro de configuración: botón de la barra y cualquier enlace con data-open-screen.
+  ConfigScreen.wire({ goTo: goStep, openAppearance: openAccount });
+  document.getElementById('btnConfig').addEventListener('click', () => goStep('config'));
+  document.getElementById('tbDay').addEventListener('click', () => {
+    goStep('prep');
+    document.getElementById('bridgeDate').focus();
+  });
+  document.addEventListener('click', event => {
+    const link = event.target.closest('[data-open-screen]');
+    if (link) goStep(link.dataset.openScreen);
   });
 
   // ── Configuración — Mi cuenta (reemplaza el guardado de nombre libre) ──
@@ -1112,7 +1119,7 @@ async function continueInit() {
   UI.setActionsEnabled(false);
   UI.resetFixPeak();
   UI.resetQualityBaseline();
-  UI.updatePrepView(['PDFs de cargas','Excel de rutas',"Status de despacho (RUTA + ID'S MASTER)",'Reporte WTMS']);
+  UI.renderSourceSummary();
   UI.renderTable();
   UI.renderFixList();
   UI.renderQualityScreen();

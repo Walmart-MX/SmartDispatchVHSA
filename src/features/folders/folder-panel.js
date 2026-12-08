@@ -1,25 +1,21 @@
 /**
  * features/folders/folder-panel.js
- * Sección "Mis carpetas" de la tarjeta "Cargar el día" (Preparación): el usuario elige
- * UNA vez la carpeta de ruteos, de status, de PDFs y de facturación de SU equipo; la app las
- * recuerda (folder-store.js) y las busca con el mismo criterio que el Bridge (folder-finder.js).
+ * Sección «Fuentes» del Centro de configuración: el usuario elige UNA vez la carpeta de ruteos, de
+ * status, de PDFs y de facturación de SU equipo; la app las recuerda (folder-store.js) y las busca con
+ * el mismo criterio que el Bridge (folder-finder.js). Cada fila dice su estado (Conectada / Falta
+ * permiso / Bloqueada / Sin elegir) y QUÉ está usando para el día elegido (folder-usage.js).
  *
- * MODO DE LA PANTALLA (#prepGrid[data-prep]) — el camino a futuro es que lo único que se arrastre
- * sea el WTMS, así que la pantalla cambia de "mood" según cuántas carpetas hay elegidas:
- *   setup : faltan carpetas -> la tarjeta INVITA a configurarlas (beneficios + progreso) y la
- *           carga manual se ve completa debajo;
- *   ready : las 4 elegidas  -> la tarjeta se vuelve un "listo, carga el día" compacto, el WTMS
- *           pasa a ser lo único protagonista y la carga manual se pliega.
- * El estilo vive en index.html (selectores [data-prep]); aquí solo se decide el modo.
+ * También pinta el avance («Falta configurar 2 de 4», puntitos) en el banner de la configuración y
+ * en la pastilla de Preparación, y lo anuncia con el evento `sd:folders` ({detail:{ready,chosen,total}}).
  *
  * PERMISOS (dic-2026): Edge recuerda la carpeta pero pide el permiso de lectura otra vez en cada
  * sesión, y solo deja preguntar con un clic reciente (casi siempre UNA carpeta por clic). Por eso:
  *   - cada fila muestra su estado y, si falta, un botón «Dar permiso» (un clic = una pregunta);
- *   - «Buscar y cargar» lanza TODAS las preguntas a la vez (no una tras otra: esperar la primera
- *     gastaba el clic y las demás fallaban en silencio) y a la que no se pudo preguntar la nombra;
+ *   - «Buscar y cargar» (Preparación) lanza TODAS las preguntas a la vez (no una tras otra: esperar la
+ *     primera gastaba el clic y las demás fallaban en silencio) y a la que no se pudo preguntar la nombra;
  *   - si el selector de carpetas es rechazado, se dice por qué (describePickError): nunca mudo.
  *
- * Expone un "proveedor" con la misma forma que el del Bridge para que bridge-panel.js
+ * Expone un «proveedor» con la misma forma que el del Bridge para que bridge-panel.js
  * trate igual a las dos fuentes:  has(kind) · find(kind, iso) → {found, folder, files:File[]}
  */
 import { FOLDER_KINDS, findInFolder } from './folder-finder.js';
@@ -28,7 +24,11 @@ import {
 } from './folder-store.js';
 import { escH } from '../../utils/dom.js';
 import { launchProtocol, waitForCopy } from './copy-now.js';
+import { describeUsage } from './folder-usage.js';
+import { WorkDay, WORKDAY_EVENT } from '../work-day.js';
 import { Motion } from '../../theme-engine/motion.js';
+
+export const FOLDERS_EVENT = 'sd:folders';
 
 const FOLDERS = {
   ruteo:  { label: 'Ruteo',              hint: 'la carpeta RUTEOS (la que trae «12 DICIEMBRE», «11 NOVIEMBRE»…)' },
@@ -41,19 +41,23 @@ const FOLDERS = {
   },
 };
 
-const MSG_DENIED = 'Edge tiene bloqueado el acceso: pulsa «Cambiar» abajo y vuelve a elegirla.';
-const MSG_PROMPT = 'Falta tu permiso: pulsa «Dar permiso» abajo, en «Mis carpetas» (Edge pregunta una carpeta por clic).';
+/** Chip de cada estado: [texto, tono]. */
+const CHIPS = { empty: ['Sin elegir', ''], ok: ['Conectada', 'ok'], warn: ['Falta permiso', 'warn'], err: ['Bloqueada', 'err'] };
+
+const MSG_DENIED = 'Edge tiene bloqueado el acceso: pulsa «Cambiar» en esa carpeta y vuelve a elegirla.';
+const MSG_PROMPT = 'Falta tu permiso: abre «Configuración» y pulsa «Dar permiso» (Edge pregunta una carpeta por clic).';
 
 const $ = id => document.getElementById(id);
-let _mode = null;
 let _onChange = () => {};
 let _handles = new Map();   // carpetas de la última pintura: así «Dar permiso» pregunta SIN esperar nada antes
+let _states = new Map();
+let _prevChosen = null;
 
 async function loadAll() {
   const handles = new Map();
   for (const kind of FOLDER_KINDS) {
-    const h = await loadFolder(kind).catch(() => null);
-    if (h) handles.set(kind, h);
+    const handle = await loadFolder(kind).catch(() => null);
+    if (handle) handles.set(kind, handle);
   }
   return handles;
 }
@@ -76,113 +80,125 @@ async function onCopyNow() {
   const { summary, timedOut } = canWatch ? await waitForCopy(folder, launchedAt) : { summary: null, timedOut: false };
   if (summary) showFolderMsg(`Copia terminada:\n${summary}`, 'ok');
   else if (timedOut) showFolderMsg('No vi que la copia terminara. Si Edge no preguntó nada, falta activarla: abre «Activar copia automatica de facturacion.cmd» (carpeta bridge) una sola vez.', 'err');
-  else showFolderMsg('Copia pedida. En unos segundos pulsa «Buscar y cargar» (dale permiso a la carpeta de Facturación para que aquí veas cuándo termina).', 'warn');
+  else showFolderMsg('Copia pedida. En unos segundos pulsa «Buscar y cargar» en Preparación (dale permiso a la carpeta de Facturación para que aquí veas cuándo termina).', 'warn');
   if (summary) await render();   // ya hay archivo nuevo: refresca las filas
 }
 
-/** Cambia el "mood" de la pantalla (ver cabecera) y pinta progreso, chips y secciones plegables. */
-function applyMode(handles, states) {
+// ── Avance: banner de Configuración + pastilla de Preparación ──────────────────────────────
+function summarize(states) {
   const total = FOLDER_KINDS.length;
-  const done = handles.size;
-  const mode = done === total ? 'ready' : 'setup';
-  const missing = [...states.values()].filter(s => s !== 'granted').length;
-  const changed = mode !== _mode;
-  const firstPaint = _mode === null;
-  _mode = mode;
+  const chosen = _handles.size;
+  const ready = [...states.values()].filter(state => state === 'granted').length;
+  const missingNames = FOLDER_KINDS.filter(kind => !_handles.has(kind)).map(kind => FOLDERS[kind].label);
+  const noPermission = chosen - ready;
+  if (ready === total) {
+    return { total, chosen, ready, tone: 'ok', title: 'Todo configurado', sub: `${ready} de ${total} carpetas listas. Elige el día en Preparación y pulsa «Buscar y cargar».` };
+  }
+  if (chosen < total) {
+    return { total, chosen, ready, tone: 'warn', title: `Falta configurar ${total - chosen} de ${total}: ${missingNames.join(', ')}`,
+      sub: 'Elígelas una sola vez: la app las recuerda hasta que cambie el año o una carpeta.' };
+  }
+  return { total, chosen, ready, tone: 'warn', title: `Casi listo: falta permitir ${noPermission} carpeta${noPermission > 1 ? 's' : ''}`,
+    sub: 'Pulsa «Dar permiso» en cada una. Si Edge te ofrece «Permitir en cada visita», acéptalo y no vuelve a preguntar.' };
+}
 
-  const grid = $('prepGrid');
-  if (grid) {
-    grid.dataset.prep = mode;
-    grid.dataset.perm = missing ? 'missing' : 'ok';
-  }
-  applyReadyCopy(missing);
-  const text = $('folderProgressText');
-  if (text) text.textContent = `${done} de ${total} carpetas elegidas`;
-  const bar = $('folderBar');
-  if (bar) {
-    bar.setAttribute('aria-valuenow', String(done));
-    bar.style.setProperty('--pct', `${(done / total) * 100}%`);
-  }
-  const chips = $('folderChips');
-  if (chips) {
-    chips.innerHTML = FOLDER_KINDS.filter(k => handles.has(k)).map(k => {
-      const ok = states.get(k) === 'granted';
-      return `
-    <li class="hero-chip${ok ? '' : ' hero-chip-warn'}"><span aria-hidden="true">${ok ? '\u2713' : '\u26A0'}</span> ${FOLDERS[k].label} <small>«${escH(handles.get(k).name)}»</small>${ok ? '' : '<small> · falta permiso</small>'}</li>`;
+function applySummary(states) {
+  const summary = summarize(states);
+  const banner = $('cfgBanner');
+  if (banner) {
+    banner.dataset.tone = summary.tone;
+    $('cfgBannerTitle').textContent = summary.title;
+    $('cfgBannerSub').textContent = summary.sub;
+    $('cfgBannerAction').hidden = summary.tone === 'ok';
+    $('cfgDots').innerHTML = FOLDER_KINDS.map(kind => {
+      const state = !_handles.has(kind) ? '' : states.get(kind) === 'granted' ? 'on' : 'warn';
+      return `<i class="${state}" title="${FOLDERS[kind].label}"></i>`;
     }).join('');
   }
-
-  if (changed) {
-    // setup: configuración y carga manual a la vista · ready: todo plegado (la carga manual sigue a un clic).
-    if ($('folderSetup')) $('folderSetup').open = mode === 'setup';
-    if ($('manualSources')) $('manualSources').open = mode === 'setup';
-    if (!firstPaint && mode === 'ready') Motion.toast('¡Listo! Tus carpetas quedaron guardadas: desde ahora, un clic carga el día.', 'ok');
+  const pill = $('prepFolders');
+  if (pill) {
+    pill.dataset.tone = summary.tone;
+    pill.querySelector('[data-text]').textContent = summary.ready === summary.total
+      ? `Carpetas listas · ${summary.ready} de ${summary.total}`
+      : `Carpetas: ${summary.ready} de ${summary.total} listas`;
   }
+  if (_prevChosen !== null && _prevChosen < summary.total && summary.chosen === summary.total) {
+    Motion.toast('¡Listo! Tus carpetas quedaron guardadas: desde ahora, un clic carga el día.', 'ok');
+  }
+  _prevChosen = summary.chosen;
+  document.dispatchEvent(new CustomEvent(FOLDERS_EVENT, { detail: { ready: summary.ready, chosen: summary.chosen, total: summary.total } }));
 }
 
-/** Con las 4 elegidas pero sin todos los permisos, la tarjeta NO dice "todo listo": dice qué falta. */
-function applyReadyCopy(missing) {
-  const ribbon = $('heroReadyRibbon');
-  if (!ribbon) return;
-  ribbon.classList.toggle('hero-ribbon-ok', missing === 0);
-  ribbon.textContent = missing ? 'Falta permiso' : 'Configurado';
-  $('heroReadyTitle').textContent = missing
-    ? `Casi listo: falta permitir ${missing} carpeta${missing > 1 ? 's' : ''}`
-    : 'Todo listo para cargar el día';
-  $('heroReadySub').textContent = missing
-    ? 'Pulsa «Buscar y cargar» o «Dar permiso» en cada carpeta. Si Edge te ofrece «Permitir en cada visita», acéptalo y no vuelve a preguntar.'
-    : 'Solo falta arrastrar el reporte WTMS.';
-}
-
+// ── Filas ───────────────────────────────────────────────────────────────────────────────
 /** Línea de estado de UNA carpeta elegida (vacía si todo bien) y el botón que corresponde. */
 function permissionUi(kind, state) {
   if (state === 'granted' || !state) return { note: '', grant: '' };
   const denied = state === 'denied';
   return {
-    note: `<span class="folder-hint folder-warn">\u26A0 ${denied
+    note: `<span class="cfg-row-warn">\u26A0 ${denied
       ? 'Edge tiene bloqueada esta carpeta: pulsa «Cambiar» y vuelve a elegirla.'
       : 'Falta tu permiso en esta sesión (Edge lo pide una vez por carpeta).'}</span>`,
     grant: denied ? '' : `<button type="button" class="btn btn-amber btn-sm" data-grant="${kind}">Dar permiso</button>`,
   };
 }
 
-async function render() {
-  _handles = await loadAll();
-  const states = new Map();
-  for (const [kind, handle] of _handles) states.set(kind, await readPermission(handle));
-
-  $('folderList').innerHTML = FOLDER_KINDS.map(kind => {
-    const name = _handles.get(kind)?.name;
-    const { label, hint, note } = FOLDERS[kind];
-    const perm = permissionUi(kind, states.get(kind));
-    return `
-    <li class="folder-row" data-folder="${kind}">
-      <div class="folder-info">
-        <strong>${label}</strong>
-        <span class="folder-name">${name ? `«${escH(name)}»` : 'sin elegir'}</span>
-        <span class="folder-hint">Elige ${hint}</span>
+function rowHtml(kind, handle, state) {
+  const { label, hint, note } = FOLDERS[kind];
+  const tone = !handle ? 'empty' : state === 'granted' ? 'ok' : state === 'denied' ? 'err' : 'warn';
+  const [chipText, chipTone] = CHIPS[tone];
+  const perm = permissionUi(kind, state);
+  return `
+    <li class="cfg-row" data-folder="${kind}" data-tone="${tone}">
+      <div class="cfg-row-main">
+        <div class="cfg-row-title"><strong>${label}</strong><span class="chip-state ${chipTone}">${chipText}</span></div>
+        ${handle ? `<div class="cfg-row-folder">«${escH(handle.name)}»</div>` : ''}
+        <div class="cfg-row-usage" data-usage hidden></div>
+        <div class="cfg-row-hint">Elige ${hint}</div>
         ${perm.note}
-        ${note && !name ? `<span class="folder-hint folder-note">${note}</span>` : ''}
+        ${note && !handle ? `<div class="cfg-row-hint cfg-row-note">${note}</div>` : ''}
       </div>
-      <div class="folder-actions">
-        ${kind === 'facturacion' && name ? '<button type="button" class="btn btn-ghost btn-sm" data-copy>Copiar ahora</button>' : ''}
+      <div class="cfg-row-actions">
+        ${kind === 'facturacion' && handle ? '<button type="button" class="btn btn-ghost btn-sm" data-copy>Copiar ahora</button>' : ''}
         ${perm.grant}
-        <button type="button" class="btn ${name ? 'btn-ghost' : 'btn-amber'} btn-sm" data-pick="${kind}">${name ? 'Cambiar' : 'Elegir carpeta'}</button>
+        <button type="button" class="btn ${handle ? 'btn-ghost' : 'btn-amber'} btn-sm" data-pick="${kind}">${handle ? 'Cambiar' : 'Elegir carpeta'}</button>
       </div>
     </li>`;
-  }).join('');
-  $('folderSetupSummary').textContent = _handles.size === FOLDER_KINDS.length
-    ? 'Mis carpetas (listas — cambiar)'
-    : `Mis carpetas (${_handles.size} de ${FOLDER_KINDS.length} elegidas — elígelas una sola vez)`;
-  applyMode(_handles, states);
-  return states;
+}
+
+/** Llena «En uso» de cada fila para el día elegido (solo carpetas con permiso: no se pregunta nada). */
+async function refreshUsage() {
+  const iso = WorkDay.iso();
+  await Promise.all(FOLDER_KINDS.map(async kind => {
+    const slot = document.querySelector(`[data-folder="${kind}"] [data-usage]`);
+    if (!slot) return;
+    if (!_handles.has(kind) || _states.get(kind) !== 'granted') { slot.hidden = true; return; }
+    try {
+      const { tone, text, extra } = await describeUsage(kind, _handles.get(kind), iso);
+      slot.dataset.tone = tone;
+      slot.innerHTML = `<span class="cfg-usage-main"><b>En uso:</b> ${escH(text)}</span>${extra.map(line => `<span class="cfg-usage-extra">${escH(line)}</span>`).join('')}`;
+    } catch (error) {
+      slot.dataset.tone = 'warn';
+      slot.textContent = `No pude leer la carpeta: ${error.message}`;
+    }
+    slot.hidden = false;
+  }));
+}
+
+async function render() {
+  _handles = await loadAll();
+  _states = new Map();
+  for (const [kind, handle] of _handles) _states.set(kind, await readPermission(handle));
+  $('folderList').innerHTML = FOLDER_KINDS.map(kind => rowHtml(kind, _handles.get(kind), _states.get(kind))).join('');
+  applySummary(_states);
+  refreshUsage();   // sin esperar: las filas ya se ven, «En uso» llega enseguida
+  return _states;
 }
 
 async function onPick(kind) {
   showFolderMsg('');
   let handle;
   try { handle = await pickFolder(kind); }
-  catch (e) { showFolderMsg(describePickError(e)); return; }
+  catch (error) { showFolderMsg(describePickError(error)); return; }
   if (!handle) return;
   await saveFolder(kind, handle);
   await render();
@@ -203,41 +219,47 @@ async function onGrant(kind) {
 
 export const FolderPanel = {
   /**
-   * Pinta la sección y atiende «Elegir carpeta» / «Dar permiso». Si el navegador no puede recordar
-   * carpetas, lo dice.
+   * Pinta la sección y atiende «Elegir carpeta» / «Dar permiso» / «Copiar ahora». Si el navegador no
+   * puede recordar carpetas, lo dice.
    * @param {{onChange?: () => void}} [opts]  se llama cada vez que cambia lo elegido o permitido
    */
   async wire({ onChange } = {}) {
     _onChange = onChange || _onChange;
-    if (!$('folderSetup')) return;
+    if (!$('folderList')) return;
     if (!folderPickerSupported()) {
-      $('folderSetupSummary').textContent = 'Mis carpetas (este navegador no puede recordarlas — usa Microsoft Edge)';
+      $('cfgBanner').dataset.tone = 'err';
+      $('cfgBannerTitle').textContent = 'Este navegador no puede recordar carpetas';
+      $('cfgBannerSub').textContent = 'Usa Microsoft Edge actualizado: sin eso hay que cargar a mano cada día.';
       return;
     }
-    $('folderList').addEventListener('click', e => {
-      const pick = e.target.closest('[data-pick]');
+    $('folderList').addEventListener('click', event => {
+      const pick = event.target.closest('[data-pick]');
       if (pick) return onPick(pick.dataset.pick);
-      const grant = e.target.closest('[data-grant]');
+      const grant = event.target.closest('[data-grant]');
       if (grant) return onGrant(grant.dataset.grant);
-      if (e.target.closest('[data-copy]')) onCopyNow();
+      if (event.target.closest('[data-copy]')) onCopyNow();
     });
+    document.addEventListener(WORKDAY_EVENT, () => refreshUsage());
     await render();
   },
+
+  /** Vuelve a leer permisos y archivos (al entrar a la pantalla o al cambiar de día). */
+  refresh: () => ($('folderList') ? render() : Promise.resolve()),
 
   /**
    * Proveedor con las carpetas elegidas. Lanza TODAS las preguntas de permiso a la vez, en el
    * clic de «Buscar y cargar» (cada pregunta exige un gesto reciente y esperar una antes de lanzar
-   * la siguiente lo gastaba). A lo que no se pudo permitir se le deja su fila con «Dar permiso».
-   * @returns {Promise<{has:(kind:string)=>boolean, any:()=>boolean, find:Function}>}
+   * la siguiente lo gastaba). A lo que no se pudo permitir se le deja su fila con «Dar permiso» y se
+   * lista en `pending` (para que Preparación mande a Configuración).
+   * @returns {Promise<{has:(kind:string)=>boolean, any:()=>boolean, find:Function, pending:string[]}>}
    */
   async provider() {
     const handles = await loadAll();
-    const states = new Map(await Promise.all([...handles].map(async ([kind, h]) => [kind, await ensureRead(h)])));
-    if ([...states.values()].some(s => s !== 'granted')) {
-      await render();                                  // deja visibles los «Dar permiso»
-      if ($('folderSetup')) $('folderSetup').open = true;
-    }
+    const states = new Map(await Promise.all([...handles].map(async ([kind, handle]) => [kind, await ensureRead(handle)])));
+    const pending = [...states].filter(([, state]) => state !== 'granted').map(([kind]) => kind);
+    if (pending.length) await render();                // deja visibles los «Dar permiso»
     return {
+      pending,
       has: kind => states.has(kind),
       any: () => states.size > 0,
       async find(kind, iso) {

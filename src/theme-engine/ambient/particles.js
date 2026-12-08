@@ -126,8 +126,8 @@ export function renderBaselineSparkle(host) {
   if (host.querySelector('.t-particles[data-theme-id="_baseline"]')) return; // ya montado, se queda vivo
   const styles = getComputedStyle(document.documentElement);
   const colors = [
-    styles.getPropertyValue('--t-accent').trim() || '#F5A623',
-    styles.getPropertyValue('--t-accent2').trim() || '#1E9E6B',
+    styles.getPropertyValue('--t-accent').trim() || '#FFC220',
+    styles.getPropertyValue('--t-accent2').trim() || '#2A8703',
   ];
   const layer = document.createElement('div');
   layer.className = 't-particles';

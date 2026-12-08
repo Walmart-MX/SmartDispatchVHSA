@@ -66,6 +66,11 @@ export function formatFactDate(val) {
  * @param {string} s
  * @returns {string}
  */
+/** Tamaño legible: '373 KB' / '3.4 MB' (mínimo 1 KB). */
+export function formatSize(bytes) {
+  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export function stripAccents(s) {
   return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }

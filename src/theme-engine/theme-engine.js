@@ -51,24 +51,10 @@ let _debugDate = null;      // solo desarrollo — ver ThemeEngine.setDebugDate(
 let _midnightTimer = null;
 let _visibilityWired = false;
 
-// ── Utilidades de color (hex ⇄ rgb, mezcla ponderada, contraste) ──
+// ── Utilidades de color (hex → rgb, contraste) ──
 function hexToRgb(hex) {
   const h = hex.replace('#', '');
   return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16));
-}
-function rgbToHex([r, g, b]) {
-  const c = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
-  return `#${c(r)}${c(g)}${c(b)}`;
-}
-/** Promedio ponderado en RGB de una lista de [hex, peso]. Pesos NO necesitan sumar 1. */
-function mixHex(pairs) {
-  const total = pairs.reduce((a, [, w]) => a + w, 0) || 1;
-  const acc = [0, 0, 0];
-  for (const [hex, w] of pairs) {
-    const [r, g, b] = hexToRgb(hex);
-    acc[0] += r * w; acc[1] += g * w; acc[2] += b * w;
-  }
-  return rgbToHex(acc.map(v => v / total));
 }
 function relLuminance([r, g, b]) {
   const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
@@ -140,11 +126,16 @@ function resolveRegisteredWeights(weights) {
 
 // ── Aplicación al DOM ──
 /**
- * applyTheme(root, weights, opts) mezcla tokens y los escribe como
- * variables CSS en `root`. `opts.mode` es la preferencia del usuario
- * ('auto'|'light'|'dark'); el modo EFECTIVO (el que realmente se pinta)
- * se decide aquí y se delega a UI.applyTheme() — nunca se toca
- * data-theme desde otro lugar.
+ * applyTheme(root, weights, opts) escribe los colores de MARCA como variables CSS
+ * en `root` y monta las capas ambientales de los temas activos.
+ *
+ * IDENTIDAD WALMART (dic-2026): los colores son SIEMPRE los del tema base ('default':
+ * navy/azul/spark) — ningún mes los cambia. Lo que sí cambia con la fecha son los
+ * EFECTOS (partículas, luces, ornamento, luna), que siguen mezclándose por pesos.
+ *
+ * `opts.mode` es la preferencia del usuario ('auto'|'light'|'dark'); 'auto' sigue al
+ * sistema operativo (ya no a la fiesta del mes). El modo EFECTIVO se delega a
+ * UI.applyTheme() — nunca se toca data-theme desde otro lugar.
  */
 export function applyTheme(root, weights, opts = {}) {
   const { mode = 'auto', intensity = '2' } = opts;
@@ -153,19 +144,14 @@ export function applyTheme(root, weights, opts = {}) {
 
   const effectiveMode = mode === 'light' || mode === 'dark'
     ? mode
-    : (entries.reduce((sum, [id, w]) => sum + (byId.get(id).prefers === 'dark' ? w : 0), 0) >= 0.5 ? 'dark' : 'light');
+    : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
-  const accent  = mixHex(entries.map(([id, w]) => [byId.get(id).tokens.accent, w]));
-  const accent2 = mixHex(entries.map(([id, w]) => [byId.get(id).tokens.accent2, w]));
-  const tint    = mixHex(entries.map(([id, w]) => [byId.get(id).tokens.tint, w]));
-  const washField = effectiveMode === 'dark' ? 'washD' : 'wash';
-  const wash    = mixHex(entries.map(([id, w]) => [byId.get(id).tokens[washField], w]));
-
-  root.style.setProperty('--t-accent', accent);
-  root.style.setProperty('--t-accent2', accent2);
-  root.style.setProperty('--t-tint', tint);
-  root.style.setProperty('--t-wash', wash);
-  root.style.setProperty('--on-accent', onAccentFor(accent));
+  const brand = byId.get(DEFAULT_THEME_ID).tokens;
+  root.style.setProperty('--t-accent', brand.accent);
+  root.style.setProperty('--t-accent2', brand.accent2);
+  root.style.setProperty('--t-tint', effectiveMode === 'dark' ? brand.tintD : brand.tint);
+  root.style.setProperty('--t-wash', effectiveMode === 'dark' ? brand.washD : brand.wash);
+  root.style.setProperty('--on-accent', onAccentFor(brand.accent));
 
   UI.applyTheme(effectiveMode);
 

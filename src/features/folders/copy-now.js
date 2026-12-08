@@ -29,6 +29,12 @@ async function readLog(dir) {
   } catch { return null; }   // todavía no existe
 }
 
+/** Última copia hecha (por la tarea programada o por «Copiar ahora»): {at: Date, summary} o null si nunca corrió. */
+export async function readLastCopy(dir) {
+  const log = await readLog(dir);
+  return log ? { at: new Date(log.at), summary: summarizeLog(log.text) } : null;
+}
+
 /** Líneas que importan del log: un renglón por día, el tiempo total y cualquier problema. */
 export function summarizeLog(text) {
   return String(text).split(/\r?\n/)

@@ -117,8 +117,8 @@ export function burst(originEl, opts = {}) {
   const rect = originEl.getBoundingClientRect();
   const styles = getComputedStyle(document.documentElement);
   const colors = [
-    styles.getPropertyValue('--t-accent').trim() || '#F5A623',
-    styles.getPropertyValue('--t-accent2').trim() || '#1E9E6B',
+    styles.getPropertyValue('--t-accent').trim() || '#FFC220',
+    styles.getPropertyValue('--t-accent2').trim() || '#2A8703',
   ];
 
   const host = document.createElement('div');
