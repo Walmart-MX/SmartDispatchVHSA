@@ -335,13 +335,30 @@ body:not(.app-authed) .shell{display:none!important}
 .btn-xs{padding:3px 8px;font-size:10px}
 
 /* ── Progreso / errores (mostrados durante la carga en Preparación) ── */
-.prog-bar{display:none;padding:12px 16px;border-radius:var(--r-lg);background:var(--navy);margin-bottom:14px}
-.prog-bar.on{display:block}
-.prog-bar-top{display:flex;justify-content:space-between;margin-bottom:6px}
-.prog-bar-label{font-family:var(--mono);font-size:10px;color:rgba(255,255,255,.6)}
-.prog-bar-pct{font-family:var(--mono);font-size:10px;font-weight:700;color:var(--brand-accent)}
-.prog-track{height:4px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden}
-.prog-fill{height:100%;width:0;background:var(--brand-accent);border-radius:4px;transition:width .2s}
+/* Barra de progreso de carga (ui/progress.js): se PEGA bajo la barra superior para no perderse al bajar por la tabla,
+   entra deslizándose y al cerrar un lote queda «Listo» (verde; ámbar si faltó algo) antes de irse. */
+.prog-bar{display:none;position:sticky;top:calc(var(--topbar-h,60px) + 10px);z-index:40;margin-bottom:14px;padding:12px 18px 14px;
+  border-radius:var(--r-lg);color:#fff;background:linear-gradient(110deg,var(--navy),#0A3AA8);
+  box-shadow:0 12px 32px rgba(0,30,96,.38),inset 0 0 0 1px rgba(255,255,255,.1)}
+.prog-bar.on{display:block;animation:progIn .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes progIn{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
+.prog-bar-top{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.prog-bar-top::before{content:"";width:15px;height:15px;flex-shrink:0;box-sizing:border-box;border-radius:50%;
+  border:2.5px solid rgba(255,255,255,.3);border-top-color:var(--amber);animation:spin .8s linear infinite}
+.prog-bar-label{flex:1;min-width:0;font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog-bar-pct{font-family:var(--mono);font-size:14px;font-weight:800;color:var(--amber)}
+.prog-track{height:10px;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;width:0;border-radius:99px;transition:width .35s ease;box-shadow:0 0 14px rgba(255,194,32,.65);
+  background:linear-gradient(45deg,rgba(255,255,255,.3) 25%,transparent 25% 50%,rgba(255,255,255,.3) 50% 75%,transparent 75%) 0 0/22px 22px,
+             linear-gradient(90deg,var(--amber),#FFD24D);animation:progStripes .8s linear infinite}
+@keyframes progStripes{to{background-position:22px 0,0 0}}
+.prog-bar.done{background:linear-gradient(110deg,#165402,#1F6E03)}
+.prog-bar.done .prog-bar-top::before{content:"\2713";border:0;animation:none;width:auto;height:auto;font-size:16px;font-weight:900;color:#fff}
+.prog-bar.done .prog-fill{background:#fff;animation:none;box-shadow:none}
+.prog-bar.done.partial{background:linear-gradient(110deg,var(--navy),#0A3AA8)}
+.prog-bar.done.partial .prog-bar-top::before{content:"!";color:var(--amber)}
+.prog-bar.done.partial .prog-fill{background:var(--amber)}
+@media (prefers-reduced-motion:reduce){.prog-bar.on,.prog-fill,.prog-bar-top::before{animation:none}}
 .err-log{display:none;margin-bottom:14px}
 .err-log.on{display:block}
 .err-log-inner{
@@ -915,7 +932,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 .route-picker-cancel:hover{background:var(--surface2);color:var(--text)}
 
 /* Edit drawer */
-.edit-drawer{position:fixed;top:60px;right:0;bottom:0;z-index:150;width:420px;max-width:92vw;background:var(--surface);border-left:2px solid var(--amber);box-shadow:-8px 0 40px rgba(0,20,60,.18);transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
+.edit-drawer{position:fixed;top:var(--topbar-h,60px);right:0;bottom:0;z-index:150;width:420px;max-width:92vw;background:var(--surface);border-left:2px solid var(--amber);box-shadow:-8px 0 40px rgba(0,20,60,.18);transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
 .edit-drawer.open{transform:translateX(0)}
 @media (max-width:640px) {.edit-drawer{width:100vw;max-width:100vw}}
 .edit-drawer-hdr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
@@ -1109,13 +1126,13 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
     <div class="tb-spacer"></div>
     <!-- Día operativo en uso (lo elige Preparación; por defecto hoy). Clic = ir a cambiarlo. -->
     <button type="button" class="tb-day" id="tbDay" title="Día operativo en uso — clic para cambiarlo en Preparación">—</button>
-    <button type="button" class="tb-cfg" id="btnConfig" title="Centro de configuración: carpetas y mes en uso">
+    <button type="button" class="tb-cfg" id="btnConfig" title="Centro de configuración: carpetas y mes en uso" aria-label="Configuración">
       <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
       <span>Configuración</span>
     </button>
-    <button class="tb-btn" id="btnHistoryOpen" title="Historial de procesamientos" aria-label="Historial de procesamientos">🗂️</button>
-    <button class="tb-btn" id="btnAdmin" title="Administración (catálogos)" aria-label="Administración">🛡️</button>
-    <button class="tb-btn" id="btnTheme" title="Cambiar tema" aria-label="Cambiar entre tema claro y oscuro">&#127769;</button>
+    <button class="tb-btn" id="btnHistoryOpen" title="Historial de procesamientos" aria-label="Historial de procesamientos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg></button>
+    <button class="tb-btn" id="btnAdmin" title="Administración (catálogos)" aria-label="Administración"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></button>
+    <button class="tb-btn" id="btnTheme" title="Cambiar tema" aria-label="Cambiar entre tema claro y oscuro"><!-- ícono: ui.js applyTheme --></button>
     <div class="tb-ornament" id="tbOrnament" aria-hidden="true"></div>
     <div class="tb-user-wrap">
       <button type="button" class="tb-user" id="tbUser" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu">
@@ -1195,7 +1212,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
           <span class="prog-bar-label" id="progLabel">Procesando…</span>
           <span class="prog-bar-pct" id="progPct">0%</span>
         </div>
-        <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+        <div class="prog-track" role="progressbar" aria-labelledby="progLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="prog-fill" id="progFill"></div></div>
       </div>
       <div class="err-log" id="errLog"><div class="err-log-inner" id="errLogInner"></div></div>
 
@@ -1922,6 +1939,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 import { init } from './src/core/app.js';
 import { initPwaInstall } from './src/core/pwa-install.js';
 import { pairFromUrl } from './src/features/bridge/bridge-client.js';
+import { initTopbarFrame } from './src/core/topbar-frame.js';
 
 // pdfjsLib worker — debe configurarse antes de que cualquier módulo
 // llame a pdfjsLib.getDocument(). El import de app.js resuelve todos
@@ -1934,6 +1952,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
 // y, en una pestana normal, el gate impide arrancar init(). Guardarlo aqui deja el token en
 // localStorage (compartido con la app instalada) aunque esta pestana solo muestre "instala".
 pairFromUrl();
+
+// La barra superior hace de barra de título en la app instalada (botones de ventana encima) y publica su alto.
+initTopbarFrame();
 
 // Si el gate de instalacion bloquea (no corre como app instalada),
 // NO arrancamos init(): nada de login, nada de llamadas a Supabase,
