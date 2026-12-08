@@ -20,8 +20,10 @@
  */
 import { FOLDER_KINDS, findInFolder } from './folder-finder.js';
 import {
-  saveFolder, loadFolder, pickFolder, ensureRead, readPermission, describePickError, folderPickerSupported,
+  saveFolder, loadSaved, resetStore, repairStore, describeStorage, pickFolder, ensureRead, readPermission,
+  describePickError, folderPickerSupported,
 } from './folder-store.js';
+import { withTimeout } from '../../utils/timeout.js';
 import { escH } from '../../utils/dom.js';
 import { launchProtocol, waitForCopy } from './copy-now.js';
 import { describeUsage } from './folder-usage.js';
@@ -49,27 +51,39 @@ const MSG_PROMPT = 'Falta tu permiso: abre «Configuración» y pulsa «Dar perm
 
 const $ = id => document.getElementById(id);
 let _onChange = () => {};
-let _handles = new Map();   // carpetas de la última pintura: así «Dar permiso» pregunta SIN esperar nada antes
+let _saved = new Map();     // carpetas recordadas por el navegador (IndexedDB)
+const _session = new Map(); // elegidas pero NO guardables en esta PC: valen mientras la app siga abierta
+let _handles = new Map();   // = recordadas + de sesión, de la última pintura: así «Dar permiso» pregunta SIN esperar nada antes
 let _states = new Map();
 let _prevChosen = null;
+let _paintSeq = 0;
+let _ready = Promise.resolve();   // la primera lectura de lo recordado (provider() la espera)
+let _sync = null;
+let _diag = null;           // detalle técnico de la falla actual: se arma una sola vez por falla
+/** 'checking' (leyendo) · 'ok' · 'down' (el navegador no contesta o falla): la pantalla funciona en los tres. */
+let _storage = { state: 'checking', problems: [] };
 
-const READ_TIMEOUT_MS = 5000;
+const READ_TIMEOUT_MS = 10_000;   // la pantalla NO espera esto: pinta las filas a los SLOW_MS
+const SLOW_MS = 1500;
+const SAVE_TIMEOUT_MS = 5000;
+const REPAIR_TIMEOUT_MS = 8000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const mergedHandles = () => new Map([..._saved, ..._session]);
 
-/** Espera con tope: si el navegador no contesta (p. ej. IndexedDB colgada) se dice, en vez de quedar «Revisando…» para siempre. */
-function withTimeout(promise, ms, what) {
-  let timer;
-  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} no respondió en ${ms / 1000} s`)), ms); });
-  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
-}
-
-async function loadAll() {
-  const handles = new Map();
-  for (const kind of FOLDER_KINDS) {
-    const handle = await loadFolder(kind).catch(() => null);
-    if (handle) handles.set(kind, handle);
+/** Lee lo recordado. Nunca lanza: deja el resultado en `_storage` (y lo que sí se pudo leer en `_saved`). */
+async function syncSaved() {
+  try {
+    const { handles, failed } = await loadSaved(FOLDER_KINDS, READ_TIMEOUT_MS);
+    _saved = handles;
+    _storage = failed.length
+      ? { state: 'down', problems: failed.map(({ kind, error }) => `${FOLDERS[kind].label}: ${error.message}`) }
+      : { state: 'ok', problems: [] };
+  } catch (error) {
+    resetStore();   // la conexión pudo quedar colgada: el siguiente intento abre una nueva
+    _storage = { state: 'down', problems: [error.message] };
   }
-  return handles;
 }
+const syncOnce = () => (_sync ??= syncSaved().finally(() => { _sync = null; }));
 
 function showFolderMsg(text, type = 'err') {
   const box = $('folderMsg');
@@ -112,12 +126,18 @@ function summarize(states) {
 }
 
 function applySummary(states) {
-  const summary = summarize(states);
+  const base = summarize(states);
+  const notice = storageNotice();
+  // Con la memoria fallando manda el aviso; si ya está todo listo en sesión, solo se añade la advertencia.
+  const summary = !notice ? base
+    : base.tone === 'ok' ? { ...base, sub: `${base.sub} Esta PC no recuerda carpetas: habrá que elegirlas de nuevo al abrir la app.` }
+    : { ...base, ...notice };
   const banner = $('cfgBanner');
   if (banner) {
     banner.dataset.tone = summary.tone;
     $('cfgBannerTitle').textContent = summary.title;
     $('cfgBannerSub').textContent = summary.sub;
+    paintDiagnostics(_storage.state === 'down');
     $('cfgBannerAction').hidden = summary.tone === 'ok';
     $('cfgDots').innerHTML = FOLDER_KINDS.map(kind => {
       const state = !_handles.has(kind) ? '' : states.get(kind) === 'granted' ? 'on' : 'warn';
@@ -126,33 +146,44 @@ function applySummary(states) {
   }
   const pill = $('prepFolders');
   if (pill) {
-    pill.dataset.tone = summary.tone;
+    pill.dataset.tone = summary.tone === 'err' ? 'warn' : summary.tone;
     pill.querySelector('[data-text]').textContent = summary.ready === summary.total
       ? `Carpetas listas · ${summary.ready} de ${summary.total}`
       : `Carpetas: ${summary.ready} de ${summary.total} listas`;
   }
-  if (_prevChosen !== null && _prevChosen < summary.total && summary.chosen === summary.total) {
+  if (_prevChosen !== null && _prevChosen < summary.total && summary.chosen === summary.total && _storage.state === 'ok') {
     Motion.toast('¡Listo! Tus carpetas quedaron guardadas: desde ahora, un clic carga el día.', 'ok');
   }
   _prevChosen = summary.chosen;
   document.dispatchEvent(new CustomEvent(FOLDERS_EVENT, { detail: { ready: summary.ready, chosen: summary.chosen, total: summary.total } }));
 }
 
-/** No se pudieron leer las carpetas guardadas: se dice en el banner (volver a entrar a Configuración reintenta). */
-function showUnreadable(error) {
-  const banner = $('cfgBanner');
-  if (banner) {
-    banner.dataset.tone = 'err';
-    $('cfgBannerTitle').textContent = 'No pude leer las carpetas guardadas';
-    $('cfgBannerSub').textContent = `${error.message}. Cierra las demás ventanas de SmartDispatch y recarga con Ctrl+F5; al volver a entrar a Configuración se reintenta.`;
-    $('cfgDots').innerHTML = '';
-    $('cfgBannerAction').hidden = true;
+/** Lo que el banner debe decir cuando la memoria de carpetas no está al 100% (null = todo bien). */
+function storageNotice() {
+  if (_storage.state === 'checking') {
+    return { tone: 'warn', title: 'Leyendo tus carpetas guardadas…',
+      sub: 'El navegador tarda en contestar. Ya puedes elegir carpetas: se usarán mientras la app esté abierta.' };
   }
-  const pill = $('prepFolders');
-  if (pill) {
-    pill.dataset.tone = 'warn';
-    pill.querySelector('[data-text]').textContent = 'Carpetas: no se pudieron leer';
+  if (_storage.state === 'down') {
+    return { tone: 'err', title: 'No pude leer las carpetas guardadas',
+      sub: `${_storage.problems.join(' · ')}. Puedes elegir carpetas y usarlas mientras la app esté abierta, pero esta PC no las recordará.` };
   }
+  return null;
+}
+
+/** Botón «Reparar» y detalle técnico: solo cuando la memoria falla (no se puede abrir DevTools en una PC ajena). */
+function paintDiagnostics(down) {
+  const repair = $('cfgBannerRepair');
+  const box = $('cfgBannerDiag');
+  if (repair) repair.hidden = !down;
+  if (!box) return;
+  box.hidden = !down;
+  if (!down) { _diag = null; return; }
+  if (_diag === null) {
+    _diag = 'Detalle técnico: reuniendo…';
+    describeStorage().then(text => { _diag = `Detalle técnico: ${text}`; box.textContent = _diag; });
+  }
+  box.textContent = _diag;
 }
 
 // ── Filas ───────────────────────────────────────────────────────────────────────────────
@@ -210,19 +241,29 @@ async function refreshUsage() {
   }));
 }
 
+/** Pinta filas, avance y «En uso» con lo que YA se sabe (no toca IndexedDB): la pantalla nunca queda esperándola. */
 async function render() {
-  try {
-    _handles = await withTimeout(loadAll(), READ_TIMEOUT_MS, 'El navegador');
-    _states = new Map();
-    for (const [kind, handle] of _handles) _states.set(kind, await readPermission(handle));
-    $('folderList').innerHTML = FOLDER_KINDS.map(kind => rowHtml(kind, _handles.get(kind), _states.get(kind))).join('');
-    applySummary(_states);
-    refreshUsage();   // sin esperar: las filas ya se ven, «En uso» llega enseguida
-    return _states;
-  } catch (error) {
-    showUnreadable(error);
-    return new Map();
-  }
+  const seq = ++_paintSeq;
+  const handles = mergedHandles();
+  const states = new Map(await Promise.all([...handles].map(async ([kind, handle]) => [kind, await readPermission(handle)])));
+  if (seq !== _paintSeq) return _states;   // ya hay una pintura más nueva
+  _handles = handles;
+  _states = states;
+  $('folderList').innerHTML = FOLDER_KINDS.map(kind => rowHtml(kind, _handles.get(kind), _states.get(kind))).join('');
+  applySummary(_states);
+  refreshUsage();   // sin esperar: las filas ya se ven, «En uso» llega enseguida
+  return _states;
+}
+
+/** Lee lo recordado y pinta. Lo normal (IndexedDB contesta en milisegundos) es UNA pintura; si tarda, se pinta ya y de nuevo al llegar. */
+async function load() {
+  _storage = { state: 'checking', problems: [] };
+  const sync = syncOnce();
+  let settled = false;
+  sync.then(() => { settled = true; });
+  await Promise.race([sync, sleep(SLOW_MS)]);
+  await render();
+  if (!settled) { await sync; await render(); }
 }
 
 async function onPick(kind) {
@@ -231,10 +272,14 @@ async function onPick(kind) {
   try { handle = await pickFolder(kind); }
   catch (error) { showFolderMsg(describePickError(error)); return; }
   if (!handle) return;
-  try { await saveFolder(kind, handle); }
-  catch (error) {
-    showFolderMsg(`No pude guardar la carpeta en este navegador: ${error.message}. Sin guardarla tendrías que elegirla cada vez.`);
-    return;
+  try {
+    await withTimeout(saveFolder(kind, handle), SAVE_TIMEOUT_MS, 'El navegador');
+    _saved.set(kind, handle);
+    _session.delete(kind);
+  } catch (error) {
+    resetStore();
+    _session.set(kind, handle);   // no se pudo recordar: se usa igual mientras la app esté abierta
+    showFolderMsg(`No pude guardar la carpeta en este navegador (${error.message}). La usaré mientras la app esté abierta; al cerrarla habrá que elegirla de nuevo.`, 'warn');
   }
   await render();
   _onChange();   // el panel de carga limpia avisos que ya no aplican
@@ -250,6 +295,21 @@ async function onGrant(kind) {
     : state === 'denied' ? MSG_DENIED
     : 'Edge no llegó a preguntar. Pulsa «Dar permiso» otra vez.');
   if (state === 'granted') _onChange();
+}
+
+/** «Reparar y reintentar»: borra la memoria de carpetas (por si quedó dañada) y la lee de nuevo. */
+async function onRepair() {
+  showFolderMsg('Reparando la memoria de carpetas…', 'warn');
+  try {
+    await withTimeout(repairStore(), REPAIR_TIMEOUT_MS, 'El navegador');
+  } catch (error) {
+    showFolderMsg(`No pude repararla (${error.message}). Cierra todas las ventanas de Edge y abre la app de nuevo; si sigue igual, borra los datos del sitio en edge://settings/content/all.`);
+    return;
+  }
+  _saved = new Map();
+  _ready = load();
+  await _ready;
+  showFolderMsg(_storage.state === 'ok' ? 'Memoria reparada. Vuelve a elegir tus carpetas (hubo que borrar las que estaban guardadas).' : '', 'ok');
 }
 
 export const FolderPanel = {
@@ -274,12 +334,14 @@ export const FolderPanel = {
       if (grant) return onGrant(grant.dataset.grant);
       if (event.target.closest('[data-copy]')) onCopyNow();
     });
+    $('cfgBannerRepair')?.addEventListener('click', onRepair);
     document.addEventListener(WORKDAY_EVENT, () => refreshUsage());
-    await render();
+    _ready = load();
+    await _ready;
   },
 
   /** Vuelve a leer permisos y archivos (al entrar a la pantalla o al cambiar de día). */
-  refresh: () => ($('folderList') ? render() : Promise.resolve()),
+  refresh: () => (!$('folderList') ? Promise.resolve() : _storage.state === 'ok' ? render() : (_ready = load())),   // si la memoria falló, reintenta
 
   /**
    * Proveedor con las carpetas elegidas. Lanza TODAS las preguntas de permiso a la vez, en el
@@ -289,7 +351,8 @@ export const FolderPanel = {
    * @returns {Promise<{has:(kind:string)=>boolean, any:()=>boolean, find:Function, pending:string[]}>}
    */
   async provider() {
-    const handles = await withTimeout(loadAll(), READ_TIMEOUT_MS, 'El navegador');
+    await _ready;   // la primera lectura (ya tiene tope). NO se relee IndexedDB aquí: esperar gastaría el clic que Edge exige para preguntar permisos
+    const handles = mergedHandles();
     const states = new Map(await Promise.all([...handles].map(async ([kind, handle]) => [kind, await ensureRead(handle)])));
     const pending = [...states].filter(([, state]) => state !== 'granted').map(([kind]) => kind);
     if (pending.length) await render();                // deja visibles los «Dar permiso»

@@ -10,17 +10,28 @@
  * Solo persistencia, selector y permisos: no busca archivos (folder-finder.js) ni toca el
  * DOM (folder-panel.js).
  */
+import { withTimeout } from '../../utils/timeout.js';
+
 const DB_NAME = 'sd_folders';
 const STORE   = 'handles';
 
+let _db = null;   // UNA conexión compartida: abrir una por lectura multiplicaba las ocasiones de que el navegador se atorara
+
 function openDb() {
-  return new Promise((resolve, reject) => {
+  _db ??= new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror   = () => reject(req.error);
-  });
+    req.onsuccess = () => {
+      req.result.onversionchange = () => { req.result.close(); _db = null; };   // no estorba a otra ventana ni a repairStore()
+      resolve(req.result);
+    };
+    req.onerror = () => reject(req.error);
+  }).catch(error => { _db = null; throw error; });
+  return _db;
 }
+
+/** Olvida la conexión (por si quedó colgada): la siguiente lectura abre una nueva. */
+export function resetStore() { _db = null; }
 
 /** Una transacción de un solo paso: `step(store)` devuelve la petición cuyo resultado se entrega. */
 async function run(mode, step) {
@@ -28,14 +39,62 @@ async function run(mode, step) {
   return new Promise((resolve, reject) => {
     const tx  = db.transaction(STORE, mode);
     const req = step(tx.objectStore(STORE));
-    tx.oncomplete = () => { db.close(); resolve(req.result); };
-    tx.onerror    = () => { db.close(); reject(tx.error); };
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror    = () => reject(tx.error);
+    tx.onabort    = () => reject(tx.error || new Error('el navegador canceló la lectura'));
   });
 }
 
-export const saveFolder   = (kind, handle) => run('readwrite', s => s.put(handle, kind));
-export const loadFolder   = kind => run('readonly', s => s.get(kind));
-export const forgetFolder = kind => run('readwrite', s => s.delete(kind));
+export const saveFolder = (kind, handle) => run('readwrite', s => s.put(handle, kind));
+export const loadFolder = kind => run('readonly', s => s.get(kind));
+
+/**
+ * Lee las carpetas recordadas. Abrir la memoria y leer cada carpeta llevan SU PROPIO tope: si algo se atora, el
+ * error dice qué fue («Abrir la memoria…» o «Leer «ruteo»…»), y si una sola carpeta falla las demás llegan igual.
+ * @returns {Promise<{handles: Map<string, FileSystemDirectoryHandle>, failed: {kind: string, error: Error}[]}>}
+ */
+export async function loadSaved(kinds, ms) {
+  await withTimeout(openDb(), ms, 'Abrir la memoria de carpetas');
+  const handles = new Map();
+  const failed = [];
+  await Promise.all(kinds.map(async kind => {
+    try {
+      const handle = await withTimeout(loadFolder(kind), ms, `Leer «${kind}»`);
+      if (handle) handles.set(kind, handle);
+    } catch (error) {
+      failed.push({ kind, error });
+    }
+  }));
+  return { handles, failed };
+}
+
+/**
+ * Borra la memoria de carpetas (por si quedó dañada) para que se vuelva a crear limpia. Cuesta volver a elegir las
+ * carpetas, por eso solo se llama a petición del usuario.
+ */
+export function repairStore() {
+  resetStore();
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(DB_NAME);
+    req.onsuccess = () => resolve();
+    req.onerror   = () => reject(req.error);
+    req.onblocked = () => reject(new Error('otra ventana de SmartDispatch tiene abierta la memoria de carpetas'));
+  });
+}
+
+/** Datos técnicos de la PC para quien no puede abrir las herramientas del navegador. Nunca se atora (cada dato tiene tope). */
+export async function describeStorage() {
+  const quick = promise => withTimeout(Promise.resolve(promise), 1500, 'dato').catch(() => null);
+  const edge = navigator.userAgent.match(/Edg\/([\d.]+)/);
+  const databases = await quick(indexedDB.databases?.());
+  const estimate = await quick(navigator.storage?.estimate?.());
+  return [
+    edge ? `Edge ${edge[1]}` : navigator.userAgent.slice(0, 60),
+    window.matchMedia('(display-mode: standalone)').matches ? 'app instalada' : 'pestaña',
+    databases ? `bases: ${databases.map(db => `${db.name} v${db.version}`).join(', ') || 'ninguna'}` : 'bases: sin respuesta',
+    estimate ? `datos del sitio ${Math.round(estimate.usage / 1048576)} MB de ${Math.round(estimate.quota / 1073741824)} GB` : 'datos del sitio: sin respuesta',
+  ].join(' · ');
+}
 
 /** ¿Este navegador puede recordar carpetas? (Edge/Chrome sí; Firefox/Safari no). */
 export const folderPickerSupported = () => typeof window.showDirectoryPicker === 'function';
