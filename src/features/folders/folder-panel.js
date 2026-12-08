@@ -53,6 +53,15 @@ let _handles = new Map();   // carpetas de la última pintura: así «Dar permis
 let _states = new Map();
 let _prevChosen = null;
 
+const READ_TIMEOUT_MS = 5000;
+
+/** Espera con tope: si el navegador no contesta (p. ej. IndexedDB colgada) se dice, en vez de quedar «Revisando…» para siempre. */
+function withTimeout(promise, ms, what) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} no respondió en ${ms / 1000} s`)), ms); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
 async function loadAll() {
   const handles = new Map();
   for (const kind of FOLDER_KINDS) {
@@ -129,6 +138,23 @@ function applySummary(states) {
   document.dispatchEvent(new CustomEvent(FOLDERS_EVENT, { detail: { ready: summary.ready, chosen: summary.chosen, total: summary.total } }));
 }
 
+/** No se pudieron leer las carpetas guardadas: se dice en el banner (volver a entrar a Configuración reintenta). */
+function showUnreadable(error) {
+  const banner = $('cfgBanner');
+  if (banner) {
+    banner.dataset.tone = 'err';
+    $('cfgBannerTitle').textContent = 'No pude leer las carpetas guardadas';
+    $('cfgBannerSub').textContent = `${error.message}. Cierra las demás ventanas de SmartDispatch y recarga con Ctrl+F5; al volver a entrar a Configuración se reintenta.`;
+    $('cfgDots').innerHTML = '';
+    $('cfgBannerAction').hidden = true;
+  }
+  const pill = $('prepFolders');
+  if (pill) {
+    pill.dataset.tone = 'warn';
+    pill.querySelector('[data-text]').textContent = 'Carpetas: no se pudieron leer';
+  }
+}
+
 // ── Filas ───────────────────────────────────────────────────────────────────────────────
 /** Línea de estado de UNA carpeta elegida (vacía si todo bien) y el botón que corresponde. */
 function permissionUi(kind, state) {
@@ -185,13 +211,18 @@ async function refreshUsage() {
 }
 
 async function render() {
-  _handles = await loadAll();
-  _states = new Map();
-  for (const [kind, handle] of _handles) _states.set(kind, await readPermission(handle));
-  $('folderList').innerHTML = FOLDER_KINDS.map(kind => rowHtml(kind, _handles.get(kind), _states.get(kind))).join('');
-  applySummary(_states);
-  refreshUsage();   // sin esperar: las filas ya se ven, «En uso» llega enseguida
-  return _states;
+  try {
+    _handles = await withTimeout(loadAll(), READ_TIMEOUT_MS, 'El navegador');
+    _states = new Map();
+    for (const [kind, handle] of _handles) _states.set(kind, await readPermission(handle));
+    $('folderList').innerHTML = FOLDER_KINDS.map(kind => rowHtml(kind, _handles.get(kind), _states.get(kind))).join('');
+    applySummary(_states);
+    refreshUsage();   // sin esperar: las filas ya se ven, «En uso» llega enseguida
+    return _states;
+  } catch (error) {
+    showUnreadable(error);
+    return new Map();
+  }
 }
 
 async function onPick(kind) {
@@ -200,7 +231,11 @@ async function onPick(kind) {
   try { handle = await pickFolder(kind); }
   catch (error) { showFolderMsg(describePickError(error)); return; }
   if (!handle) return;
-  await saveFolder(kind, handle);
+  try { await saveFolder(kind, handle); }
+  catch (error) {
+    showFolderMsg(`No pude guardar la carpeta en este navegador: ${error.message}. Sin guardarla tendrías que elegirla cada vez.`);
+    return;
+  }
   await render();
   _onChange();   // el panel de carga limpia avisos que ya no aplican
 }
@@ -254,7 +289,7 @@ export const FolderPanel = {
    * @returns {Promise<{has:(kind:string)=>boolean, any:()=>boolean, find:Function, pending:string[]}>}
    */
   async provider() {
-    const handles = await loadAll();
+    const handles = await withTimeout(loadAll(), READ_TIMEOUT_MS, 'El navegador');
     const states = new Map(await Promise.all([...handles].map(async ([kind, handle]) => [kind, await ensureRead(handle)])));
     const pending = [...states].filter(([, state]) => state !== 'granted').map(([kind]) => kind);
     if (pending.length) await render();                // deja visibles los «Dar permiso»

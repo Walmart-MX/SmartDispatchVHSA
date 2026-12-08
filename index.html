@@ -1941,5 +1941,16 @@ if (!blockedByInstallGate) {
   init();
 }
 </script>
+<script>
+  // Vigilante: si 8 s despues el banner de Configuracion sigue en «Revisando…», el JS que lo pinta NO corrio (la PWA
+  // sirvio archivos viejos de una version anterior mezclados con este index.html). Se dice en vez de quedar mudo.
+  setTimeout(function () {
+    var title = document.getElementById('cfgBannerTitle');
+    if (!title || title.textContent.indexOf('Revisando') !== 0) return;
+    title.textContent = 'La configuración no terminó de cargar';
+    document.getElementById('cfgBannerSub').textContent = 'Quedaron archivos viejos de una versión anterior. Cierra la app y ábrela de nuevo, o pulsa Ctrl+F5.';
+    document.getElementById('cfgBanner').dataset.tone = 'err';
+  }, 8000);
+</script>
 </body>
 </html>
