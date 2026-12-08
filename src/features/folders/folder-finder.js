@@ -11,8 +11,12 @@
  *   ruteo  : la que contiene las carpetas de mes ("12 DICIEMBRE") con "RUTEO dd-mm-aaaa.xlsx"
  *   status : la que contiene "12 STATUS ... DICIEMBRE 2026.xlsm"
  *   pdfs   : la que contiene las carpetas "SW 49" (cada una con "dd-mm-aaaa\*.pdf")
- *   facturacion : la que llena bridge/Copiar-Facturacion.ps1 con "FACTURACION dd-mm-aaaa.txt"
- *                 (el navegador no puede explorar EMAIL_PROD: ~218 mil archivos; ese script si)
+ *   facturacion : APAGADA (ver FACTURACION_BY_FOLDER). La que llena bridge/Copiar-Facturacion.ps1 con
+ *                 "FACTURACION dd-mm-aaaa.txt"
+ *
+ * TOPE DE ELEMENTOS (dic-2026): recorrer una carpeta con dir.values() es una llamada al proceso del navegador POR
+ * ENTRADA. Una carpeta de facturación apuntando a EMAIL_PROD (~218 mil archivos) congelaba Edge minutos: se atoraban
+ * IndexedDB, el selector de carpetas y todo lo demás. Ninguna carpeta correcta pasa de unas decenas de elementos.
  */
 const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO',
                'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
@@ -27,6 +31,19 @@ function dayParts(iso) {
 
 const result = (folder, files) => ({ found: files.length > 0, folder, files });
 
+const MAX_ENTRIES = 3000;
+
+/** dir.values() con tope: si la carpeta es enorme, se dice en vez de congelar el navegador. */
+async function* entriesOf(dir) {
+  let seen = 0;
+  for await (const handle of dir.values()) {
+    if (++seen > MAX_ENTRIES) {
+      throw new Error(`La carpeta «${dir.name}» tiene más de ${MAX_ENTRIES} elementos: no es la correcta. Elige la carpeta que corresponde.`);
+    }
+    yield handle;
+  }
+}
+
 /** Subcarpeta por nombre, o null si no existe. */
 async function subdir(dir, name) {
   try { return await dir.getDirectoryHandle(name); }
@@ -37,7 +54,7 @@ async function subdir(dir, name) {
 async function filesIn(dir, accept) {
   if (!dir) return [];
   const out = [];
-  for await (const h of dir.values()) {
+  for await (const h of entriesOf(dir)) {
     if (h.kind === 'file' && !h.name.startsWith('~$') && accept.test(h.name)) out.push(await h.getFile());
   }
   return out;
@@ -51,7 +68,7 @@ async function findRuteo(root, p) {
   let hits = await filesIn(await subdir(root, folder), accept);
   if (!hits.length) {
     // Respaldo: el ruteo quedó en otra carpeta del año (p. ej. el mes vecino).
-    for await (const sub of root.values()) {
+    for await (const sub of entriesOf(root)) {
       if (sub.kind !== 'directory') continue;
       hits = await filesIn(sub, accept);
       if (hits.length) { folder = sub.name; break; }
@@ -68,7 +85,7 @@ async function findStatus(root, p) {
 
 async function findPdfs(root, p) {
   const day = `${p.dd}-${p.mm}-${p.yyyy}`;
-  for await (const sw of root.values()) {
+  for await (const sw of entriesOf(root)) {
     if (sw.kind !== 'directory' || !/^SW /i.test(sw.name)) continue;
     const pdfs = await filesIn(await subdir(sw, day), /\.pdf$/i);
     if (pdfs.length) return result(`${root.name}\\${sw.name}\\${day}`, pdfs.sort((a, b) => a.name.localeCompare(b.name)));
@@ -82,9 +99,17 @@ async function findFacturacion(root, p) {
   return result(root.name, newest(await filesIn(root, accept)));
 }
 
-const FINDERS = { ruteo: findRuteo, status: findStatus, pdfs: findPdfs, facturacion: findFacturacion };
+/**
+ * Facturación por carpeta: APAGADA de momento (dic-2026). Con ella en false ninguna pantalla la muestra y NADA
+ * la lee, aunque la PC tenga una carpeta de facturación guardada de antes. El reporte se sigue cargando a mano
+ * («Cargar archivo» / arrastrar a su fila) y por el Bridge, que lee con PowerShell sin tocar el navegador.
+ * Para volver a encenderla basta ponerla en true; el tope de MAX_ENTRIES ya protege el recorrido.
+ */
+export const FACTURACION_BY_FOLDER = false;
 
-/** Tipos de fuente que se pueden buscar en una carpeta (ruteo, status, pdfs, facturacion). */
+const FINDERS = { ruteo: findRuteo, status: findStatus, pdfs: findPdfs, ...(FACTURACION_BY_FOLDER && { facturacion: findFacturacion }) };
+
+/** Tipos de fuente que se pueden buscar en una carpeta (ruteo, status, pdfs y, si está encendida, facturacion). */
 export const FOLDER_KINDS = Object.keys(FINDERS);
 
 /**

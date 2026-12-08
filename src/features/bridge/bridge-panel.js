@@ -31,7 +31,7 @@ const SOURCES = [
     missing: 'No hay LoadPreview_*.csv de ese día en Descargas — descárgalo de WTMS y cárgalo en su fila (es lo único manual).' },
   { kind: 'pdfs',        loader: 'pdf',    label: 'PDFs de cargas' },
   { kind: 'facturacion', loader: 'montos', label: 'Reporte de Facturación',
-    missing: 'Aún no hay reporte de ese día: llega a las 21:00. Si ya llegó, pulsa «Copiar ahora» en Configuración → Facturación (o cárgalo con «Cargar archivo»).' },
+    missing: 'Aún no hay reporte de ese día: llega a las 21:00. Si ya llegó, cárgalo con «Cargar archivo» o arrástralo a su fila.' },
 ];
 /** Lo que dice la fila cuando ninguna fuente puede buscar ese archivo. */
 const NO_SOURCE = {
@@ -39,7 +39,7 @@ const NO_SOURCE = {
   status:      'Elige su carpeta en Configuración (una sola vez) o cárgalo con «Cargar archivo».',
   pdfs:        'Elige su carpeta en Configuración (una sola vez) o cárgalos con «Carpeta del día».',
   wtms:        'Cárgalo con «Cargar archivo» o arrástralo a su fila: es lo único manual (descárgalo de WTMS).',
-  facturacion: 'Elige su carpeta en Configuración (la que llena la copia automática de facturación) o cárgalo con «Cargar archivo».',
+  facturacion: 'Cárgalo con «Cargar archivo» o arrástralo a su fila (la facturación no se lee de carpeta por ahora).',
 };
 
 const $ = id => document.getElementById(id);
