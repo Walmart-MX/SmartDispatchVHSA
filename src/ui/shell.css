@@ -31,6 +31,7 @@ body{background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 7%,var(--pa
 .tb-cfg{color:#fff;border:1px solid rgba(255,255,255,.4);font-weight:600}
 .tb-cfg:hover,.tb-cfg[aria-current="page"]{background:rgba(255,255,255,.16)}
 .tb-cfg svg,.tb-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tb-btn svg{width:17px;height:17px}
 
 /* Menú de usuario: el nombre deja de ser decoración y abre el menú (cuenta, configuración, salir) */
 .tb-user-wrap{position:relative}
@@ -60,11 +61,38 @@ body{background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 7%,var(--pa
 .um-item.um-danger:hover{background:var(--red-soft)}
 @media (max-width:900px){.tb-user-name,.tb-cfg span{display:none}}
 
+/* La barra se adapta a SU ancho disponible (container query: ya descuenta lo que tapan los botones de ventana).
+   Entre ~900 y ~1300 px se desbordaba y el menú de usuario quedaba fuera de pantalla. Se ocultan primero adornos y
+   textos secundarios, nunca acciones (los botones conservan su nombre accesible). */
+.topbar{container:topbar / inline-size}
+@container topbar (max-width:1240px){
+  .tb-ornament,.step:not(.active) .step-label,.tb-cfg span{display:none}
+  .tb-cfg{padding:6px 9px}
+}
+@container topbar (max-width:1000px){
+  .tb-user-name,.step-label{display:none}
+}
+@container topbar (max-width:820px){
+  .brand-word{display:none}   /* queda el logo: la marca sigue presente */
+}
+@container topbar (max-width:700px){
+  .step{padding:6px}
+  .tb-day{padding:6px 10px}
+}
+
+/* App instalada con los botones de ventana ENCIMA (core/topbar-frame.js pone html.wco y las medidas): la barra hace de
+   barra de título. Deja libre la zona de los botones y TODO su fondo arrastra la ventana; lo que se toca, no. */
+html.wco .topbar{padding-left:calc(22px + var(--wco-left,0px));padding-right:calc(14px + var(--wco-right,0px));app-region:drag}
+html.wco .topbar :is(button,a,input,select,summary,[tabindex],.step,.user-menu){app-region:no-drag}
+/* Lo que se abre ENCIMA de la barra (modales, celebración) no arrastra la ventana al hacer clic. */
+html.wco :is(.modal-overlay,.warn-modal-overlay,.route-picker-overlay,.celebrate-overlay){app-region:no-drag}
+
 /* Pantallas angostas: la barra pasa a DOS filas (marca y acciones arriba, los 3 pasos abajo) en vez de desbordarse.
    Antes los pasos desaparecían por debajo de 900 px y no había cómo ir a Correcciones. */
 @media (max-width:900px){
   .topbar{height:auto;flex-wrap:wrap;gap:6px 10px;padding:8px 12px}
   .stepper{display:flex;order:10;flex-basis:100%;justify-content:center;margin-left:0}
+  .stepper .step .step-label{display:block}   /* en su propia fila los pasos sí caben con nombre */
 }
 @media (max-width:560px){
   .topbar{gap:6px}

@@ -219,6 +219,13 @@ import { renderFixChanges } from './fix-changes.js';
 import { sourceCheckDetailHtml } from './source-check-detail.js';
 import { RULE_RETORNO_DUP, RULE_RETORNO_CANCEL } from '../features/validation/retorno-dup.js';
 import { Motion } from '../theme-engine/motion.js';
+import { Progress } from './progress.js';
+
+/** Ícono del botón de tema: la luna invita a pasar a oscuro; el sol, a volver a claro. */
+const THEME_ICON = {
+  light: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  dark:  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+};
 
 let Events;
 /** Resuelve la dependencia circular UI ↔ Events — llamado una vez desde core/app.js */
@@ -322,7 +329,7 @@ export const UI = {
     localStorage.setItem('sd_theme', t);
     State.theme = t;
     const btn = document.getElementById('btnTheme');
-    if (btn) { btn.textContent = t === 'dark' ? String.fromCodePoint(9728) : String.fromCodePoint(127769); btn.classList.toggle('on', t === 'dark'); }
+    if (btn) { btn.innerHTML = THEME_ICON[t === 'dark' ? 'dark' : 'light']; btn.classList.toggle('on', t === 'dark'); }
     const optLight = document.getElementById('themeOptLight');
     const optDark  = document.getElementById('themeOptDark');
     if (optLight) optLight.classList.toggle('selected', t === 'light');
@@ -439,7 +446,13 @@ showAuthFull() {
     const card   = document.getElementById('drop' + suffix);
     const status = document.getElementById(key + 'Status');
     const sub    = document.getElementById(key + 'Sub');
-    if (card)   card.classList.toggle('done', !!done);
+    if (card) {
+      card.classList.toggle('done', !!done);
+      if (!done) {   // reiniciada: la próxima carga vuelve a contraerse (ver «Fuente ya cargada» en sources.css)
+        card.classList.remove('open');
+        card.querySelector('.src-more')?.setAttribute('aria-expanded', 'false');
+      }
+    }
     if (status) status.textContent = statusText;
     if (sub)    sub.textContent    = subText;
   },
@@ -652,21 +665,10 @@ showAuthFull() {
     btn.textContent = willShow ? 'Ocultar diferencias' : 'Ver diferencias';
   },
 
-  // ── Progress ──
-  showProgress(label) {
-    const bar = document.getElementById('progBar');
-    bar.classList.add('on');
-    document.getElementById('progLabel').textContent = label || 'Procesando…';
-    document.getElementById('progFill').style.width  = '0%';
-    document.getElementById('progPct').textContent   = '0%';
-  },
-  setProgress(v, total, name) {
-    const p = Math.round(v / total * 100);
-    document.getElementById('progFill').style.width = p + '%';
-    document.getElementById('progPct').textContent  = p + '%';
-    if (name) document.getElementById('progLabel').textContent = 'Procesando — ' + name;
-  },
-  hideProgress() { document.getElementById('progBar').classList.remove('on'); },
+  // ── Progress ── (vive en ui/progress.js; estos nombres quedan porque los usan los cargadores)
+  showProgress(label)         { Progress.show(label); },
+  setProgress(v, total, name) { Progress.set(v, total, name); },
+  hideProgress()              { Progress.hide(); },
 
   // ── Error log ──
   showErrors(errors) {
