@@ -267,6 +267,7 @@ body:not(.app-authed) .shell{display:none!important}
 .bridge-msg[data-type="err"]{background:var(--red-soft);border-color:var(--red)}
 .bridge-msg[data-type="ok"]{background:var(--green-soft);border-color:var(--green)}
 .bridge-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:4px;font-size:13px}
+.bridge-list:empty{display:none}
 .bridge-row{display:flex;align-items:baseline;gap:10px}
 .bridge-ico-st{width:18px;text-align:center;font-weight:700;color:var(--text-2)}
 .bridge-row[data-state="ok"] .bridge-ico-st{color:var(--green)}
@@ -277,11 +278,62 @@ body:not(.app-authed) .shell{display:none!important}
 .bridge-setup-row{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .bridge-setup-row label{display:grid;gap:4px;font-weight:600}
 .bridge-card button:focus-visible,.bridge-card input:focus-visible,.bridge-card summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.folder-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
-.folder-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.folder-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:0}
+.folder-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border)}
 .folder-info{display:grid;gap:2px;min-width:240px;flex:1}
 .folder-name{font-family:var(--mono);overflow-wrap:anywhere}
 .folder-hint{color:var(--text-2)}
+.folder-note{font-style:italic}
+
+/* ══ MODO DE LA PANTALLA (dic-2026) — features/folders/folder-panel.js pone #prepGrid[data-prep]:
+   setup = faltan carpetas: la tarjeta INVITA a configurarlas una vez y la carga manual se ve completa;
+   ready = las 4 elegidas: tarjeta compacta, el WTMS es el protagonista y lo manual se pliega.
+   Camino a futuro: la unica fuente que se arrastre es el reporte WTMS. ══ */
+.prep-grid[data-prep="setup"] .only-ready,.prep-grid[data-prep="ready"] .only-setup{display:none}
+.prep-grid[data-prep="setup"] .bridge-card{border:2px solid var(--brand-accent);background:linear-gradient(120deg,var(--amber-soft),var(--surface) 65%);padding:24px 28px}
+.prep-grid[data-prep="ready"] .bridge-card{border:2px solid var(--green);background:linear-gradient(120deg,var(--green-soft),var(--surface) 65%)}
+.hero-main{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.hero-copy{flex:1;min-width:260px}
+.hero-ribbon{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:100px;background:var(--brand-accent);color:var(--navy,#1a1530)}
+.hero-ribbon-ok{background:var(--green);color:#fff}
+.hero-title{font-size:21px;font-weight:800;margin:6px 0 4px;line-height:1.2}
+.prep-grid[data-prep="ready"] .hero-title{font-size:17px}
+.hero-sub{font-size:13px;color:var(--text-2);margin:0 0 10px;max-width:62ch}
+.hero-perks{list-style:none;margin:0 0 14px;padding:0;display:flex;gap:6px 20px;flex-wrap:wrap;font-size:12.5px;font-weight:600}
+.hero-perks li::before{content:"\2713";color:var(--green);font-weight:800;margin-right:6px}
+.hero-progress{display:flex;align-items:center;gap:12px;font-size:12px;font-weight:600;color:var(--text-2)}
+.hero-bar{flex:0 0 180px;height:10px;border-radius:100px;background:var(--surface);border:1px solid var(--border-2);overflow:hidden;box-sizing:border-box}
+.hero-bar span{display:block;height:100%;width:var(--pct,0%);background:var(--green);transition:width .3s}
+.hero-chips{list-style:none;margin:6px 0 8px;padding:0;display:flex;gap:6px;flex-wrap:wrap}
+.hero-chip{font-size:12px;font-weight:600;padding:4px 10px;border-radius:100px;background:var(--surface);border:1px solid var(--green)}
+.hero-chip span{color:var(--green);font-weight:800}
+.hero-chip small{color:var(--text-2);font-family:var(--mono);font-size:11px;font-weight:400}
+.hero-action{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.prep-grid[data-prep="ready"] .hero-action .btn{font-size:15px;padding:12px 28px}
+.prep-grid[data-prep="ready"] #bridgeSetup{display:none}
+/* WTMS: tarjeta a todo lo ancho, siempre fuera de la carga manual */
+.up-card-wtms{grid-column:1 / -1;display:flex;align-items:center;gap:18px;text-align:left;padding:18px 24px}
+.up-card-wtms .up-ico{margin:0;flex-shrink:0}
+.up-card-wtms .up-wtms-body{flex:1;min-width:0}
+.up-card-wtms .up-sub{margin-bottom:6px}
+.up-card-wtms .up-origin{margin:0}
+.up-card-wtms .up-status{margin-left:auto}
+.prep-grid[data-prep="ready"] .up-card-wtms{border:2px solid var(--brand-accent);background:linear-gradient(120deg,var(--amber-soft),var(--surface) 60%);padding:24px 28px}
+.prep-grid[data-prep="ready"] .up-card-wtms .up-ico{width:56px;height:56px;font-size:26px;background:var(--surface)}
+.prep-grid[data-prep="ready"] .up-card-wtms .up-title{font-size:16px}
+.up-card-wtms.done{border-color:var(--green);background:var(--green-soft)}
+.prep-grid[data-prep="ready"] .up-card-wtms.done{border-color:var(--green);background:linear-gradient(120deg,var(--green-soft),var(--surface) 60%)}
+.prep-grid[data-prep="setup"] #folderSetup{font-size:13px;color:var(--text)}
+.prep-grid[data-prep="setup"] #folderSetup>summary{font-size:14px}
+.prep-grid[data-prep="setup"] #folderSetup .folder-name{font-size:12.5px}
+/* Carga manual plegable: sin protagonismo (la tarjeta de PDFs deja de ser "hero" aquí dentro) */
+.manual-sources{grid-column:1 / -1}
+.manual-sources>summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--text-2);padding:6px 2px}
+.manual-sources>summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.manual-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(230px,calc((100% - 14px) / 2)),1fr));gap:14px;margin-top:12px}
+.manual-sources .up-card-hero .up-ico{background:var(--surface-3)}
+.manual-sources .up-card-hero{border-width:1.5px;border-color:var(--border-2);background:var(--surface)}
+.manual-sources .up-card-hero.done{border-color:var(--green);background:linear-gradient(120deg,var(--green-soft),var(--surface) 60%)}
 .up-hero-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
 .up-hero-actions .btn{font-size:14px;padding:11px 22px}
 .up-reco{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:100px;background:var(--brand-accent);color:var(--navy,#1a1530)}
@@ -1275,14 +1327,36 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
              usuario eligio una vez (features/folders/) y, si hay Bridge (opcional, carpeta bridge/),
              tambien facturacion/WTMS. Todo entra por los mismos manejadores que el arrastre manual.
              Ver features/bridge/bridge-panel.js. -->
-        <section class="bridge-card" id="bridgeCard" aria-labelledby="bridgeTitle">
-          <div class="bridge-head">
-            <div class="bridge-txt">
-              <div class="up-title" id="bridgeTitle">&#9729; Cargar el día desde OneDrive</div>
-              <div class="up-sub">Elige tus carpetas una sola vez y la app encuentra el ruteo, el status y los PDFs del día. WTMS y facturación se arrastran a su tarjeta.</div>
+        <section class="bridge-card" id="bridgeCard" aria-label="Cargar el día desde tus carpetas">
+          <div class="hero-main">
+            <div class="hero-copy">
+              <!-- MODO setup (faltan carpetas): invita a configurar una vez. Ver features/folders/folder-panel.js -->
+              <div class="only-setup">
+                <span class="hero-ribbon">Recomendado</span>
+                <h2 class="hero-title">Configura una vez, olvídate</h2>
+                <p class="hero-sub">Elige tus carpetas <b>una sola vez</b> y cada día cargas ruteo, status, PDFs y facturación con <b>un clic</b>. La app las recuerda hasta que cambie el año o una carpeta.</p>
+                <ul class="hero-perks">
+                  <li>Sin buscar archivos en cada sesión</li>
+                  <li>Sin arrastrar: solo el reporte WTMS</li>
+                  <li>Tú eliges dónde está cada cosa</li>
+                </ul>
+                <div class="hero-progress">
+                  <div class="hero-bar" id="folderBar" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" aria-labelledby="folderProgressText"><span></span></div>
+                  <span id="folderProgressText" aria-live="polite">0 de 4 carpetas elegidas</span>
+                </div>
+              </div>
+              <!-- MODO ready (las 4 carpetas elegidas): compacto; el protagonista pasa a ser el WTMS. -->
+              <div class="only-ready">
+                <span class="hero-ribbon hero-ribbon-ok">Configurado</span>
+                <h2 class="hero-title">Todo listo para cargar el día</h2>
+                <ul class="hero-chips" id="folderChips"></ul>
+                <p class="hero-sub">Solo falta arrastrar el reporte WTMS.</p>
+              </div>
             </div>
-            <label class="bridge-date">Día <input type="date" id="bridgeDate"></label>
-            <button type="button" class="btn btn-amber" id="btnBridgeLoad">Buscar y cargar</button>
+            <div class="hero-action">
+              <label class="bridge-date">Día <input type="date" id="bridgeDate"></label>
+              <button type="button" class="btn btn-amber" id="btnBridgeLoad">Buscar y cargar</button>
+            </div>
           </div>
           <div class="bridge-msg" id="bridgeMsg" role="alert" hidden></div>
           <ul class="bridge-list" id="bridgeList" aria-live="polite"></ul>
@@ -1293,7 +1367,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
           </details>
           <details class="bridge-setup" id="bridgeSetup">
             <summary id="bridgeSetupSummary">Avanzado: conectar con el Bridge (opcional)</summary>
-            <p>Solo si quieres que también busque la facturación y el WTMS: abre <b>Iniciar SmartDispatch Bridge.cmd</b> (carpeta <code>bridge</code>) y pega su token aquí una sola vez.</p>
+            <p>Solo si aún usas el Bridge (el WTMS de Descargas): abre <b>Iniciar SmartDispatch Bridge.cmd</b> (carpeta <code>bridge</code>) y pega su token aquí una sola vez. No hace falta para lo de todos los días.</p>
             <div class="bridge-setup-row">
               <label>Token <input type="password" id="bridgeToken" autocomplete="off" spellcheck="false"></label>
               <label>Puerto <input type="number" id="bridgePort" min="1024" max="65535"></label>
@@ -1301,6 +1375,23 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
             </div>
           </details>
         </section>
+        <!-- WTMS: siempre se arrastra (se descarga a mano de WTMS), por eso vive FUERA de la carga manual
+             plegable. Con las carpetas listas (data-prep="ready") es lo unico protagonista. -->
+        <div class="up-card up-card-wtms" id="dropWTMS">
+          <input type="file" id="fileWTMS" accept=".csv" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%">
+          <div class="up-ico">&#128752;</div>
+          <div class="up-wtms-body">
+            <div class="up-title">Reporte WTMS</div>
+            <div class="up-sub" id="wtmsSub">Archivo .csv</div>
+            <div class="up-origin only-ready">Es lo único que se arrastra: descárgalo de WTMS y suéltalo aquí.</div>
+          </div>
+          <div class="up-status" id="wtmsStatus">Arrastra o haz clic</div>
+        </div>
+        <!-- CARGA MANUAL (plegable): con las carpetas elegidas se pliega; si una fuente no se pudo cargar
+             sola, bridge-panel.js la abre. Sigue siendo el respaldo de siempre. -->
+        <details class="manual-sources" id="manualSources" open>
+          <summary><span class="only-setup">O carga a mano: arrastra tus archivos</span><span class="only-ready">Carga manual (por si una carpeta falla)</span></summary>
+          <div class="manual-grid">
         <!-- CARPETA PRIMERO (nov-2026): la carpeta del día es la opción
              recomendada — botón principal + arrastrar la carpeta (ver
              events.js → setupDrop, que ahora recorre carpetas). Los
@@ -1309,7 +1400,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
         <div class="up-card up-card-hero" id="dropPDF">
           <div class="up-ico">&#128193;</div>
           <div class="up-hero-body">
-            <div class="up-title">PDFs de cargas <span class="up-reco">Recomendado: carpeta del día</span></div>
+            <div class="up-title">PDFs de cargas <span class="up-reco">Carpeta completa del día</span></div>
             <div class="up-sub" id="pdfSub">Selecciona o arrastra la carpeta completa — ida y retorno se separan solos</div>
             <div class="up-hero-actions">
               <button type="button" class="btn btn-amber" id="btnPickPDFFolder">&#128193; Seleccionar carpeta del día</button>
@@ -1326,13 +1417,6 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
           <div class="up-title" id="xlsTitle">Ruteo</div>
           <div class="up-sub" id="xlsSub">Hoja RUTEO NUEVO del ESTATUS RUTAS</div>
           <div class="up-status" id="xlsStatus">Arrastra o haz clic</div>
-        </div>
-        <div class="up-card" id="dropWTMS">
-          <input type="file" id="fileWTMS" accept=".csv" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%">
-          <div class="up-ico">&#128752;</div>
-          <div class="up-title">Reporte WTMS</div>
-          <div class="up-sub" id="wtmsSub">Archivo .csv</div>
-          <div class="up-status" id="wtmsStatus">Arrastra o haz clic</div>
         </div>
         <div class="up-card" id="dropMONTOS">
           <input type="file" id="fileMONTOS" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%">
@@ -1388,6 +1472,8 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
             <table><thead id="ppHead"></thead><tbody id="ppBody"></tbody></table>
           </div>
         </div>
+          </div>
+        </details>
       </div>
 
       <!-- Vista contraída — se muestra automáticamente cuando las fuentes ya están cargadas.
