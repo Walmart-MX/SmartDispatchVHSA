@@ -27,6 +27,7 @@ import {
   saveFolder, loadFolder, pickFolder, ensureRead, readPermission, describePickError, folderPickerSupported,
 } from './folder-store.js';
 import { escH } from '../../utils/dom.js';
+import { launchProtocol, waitForCopy } from './copy-now.js';
 import { Motion } from '../../theme-engine/motion.js';
 
 const FOLDERS = {
@@ -44,7 +45,6 @@ const MSG_DENIED = 'Edge tiene bloqueado el acceso: pulsa «Cambiar» abajo y vu
 const MSG_PROMPT = 'Falta tu permiso: pulsa «Dar permiso» abajo, en «Mis carpetas» (Edge pregunta una carpeta por clic).';
 
 const $ = id => document.getElementById(id);
-const COPY_URL = 'smartdispatch-copia:run';   // lo registra Copiar-Facturacion.ps1 -Instalar (HKCU); no admite parametros
 let _mode = null;
 let _onChange = () => {};
 let _handles = new Map();   // carpetas de la última pintura: así «Dar permiso» pregunta SIN esperar nada antes
@@ -66,14 +66,18 @@ function showFolderMsg(text, type = 'err') {
   box.hidden = !text;
 }
 
-/** «Copiar ahora»: pide a Windows que ejecute la copia de facturación (protocolo registrado por el .cmd de activación). */
-function onCopyNow() {
-  const link = document.createElement('a');
-  link.href = COPY_URL;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  showFolderMsg('Pedí la copia a tu PC. Si Edge pregunta si abre «Windows PowerShell», elige Abrir (y marca «Permitir siempre»). En unos segundos pulsa «Buscar y cargar». Si no pasa nada, falta activarla: abre «Activar copia automatica de facturacion.cmd» (carpeta bridge) una sola vez.', 'warn');
+/** «Copiar ahora»: pide la copia a Windows y muestra el resultado cuando el script termina (ver copy-now.js). */
+async function onCopyNow() {
+  const launchedAt = Date.now();
+  launchProtocol();   // PRIMERO y síncrono: abrir un protocolo externo exige el clic reciente
+  showFolderMsg('Pidiendo la copia a tu PC… Si Edge pregunta si abre «Windows PowerShell», elige Abrir (y marca «Permitir siempre»). EMAIL_PROD es enorme: puede tardar hasta ~1 minuto.', 'warn');
+  const folder = _handles.get('facturacion');
+  const canWatch = folder && (await readPermission(folder)) === 'granted';
+  const { summary, timedOut } = canWatch ? await waitForCopy(folder, launchedAt) : { summary: null, timedOut: false };
+  if (summary) showFolderMsg(`Copia terminada:\n${summary}`, 'ok');
+  else if (timedOut) showFolderMsg('No vi que la copia terminara. Si Edge no preguntó nada, falta activarla: abre «Activar copia automatica de facturacion.cmd» (carpeta bridge) una sola vez.', 'err');
+  else showFolderMsg('Copia pedida. En unos segundos pulsa «Buscar y cargar» (dale permiso a la carpeta de Facturación para que aquí veas cuándo termina).', 'warn');
+  if (summary) await render();   // ya hay archivo nuevo: refresca las filas
 }
 
 /** Cambia el "mood" de la pantalla (ver cabecera) y pinta progreso, chips y secciones plegables. */

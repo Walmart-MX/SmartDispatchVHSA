@@ -17,6 +17,11 @@ puede explorar esa carpeta, pero PowerShell sí, en menos de un segundo y **sin 
 3. Listo: a partir de ahí, **Buscar y cargar** trae también la facturación.
 
 Otros usos:
+- **Por qué tarda lo que tarda:** lo caro no es leer sino **listar** `EMAIL_PROD` (~220 mil archivos en red).
+  La forma normal (`EnumerateFiles`, `os.scandir`...) pide la carpeta en trocitos de ~4 KB: **57–70 s** cuando el
+  servidor va lento (medido en dic-2026). El script la lista con `FindFirstFileEx` + `LARGE_FETCH` (bloques grandes)
+  en código compilado: **~6 s**, y lo hace **una sola vez para todos los días**. Después solo lee la cabecera
+  de 1 archivo por día (primero los de 1–10 MB; el reporte real pesa ~2.5–4 MB).
 - **Botón «Copiar ahora» en la app** (Mis carpetas → Facturación): la app no puede ejecutar programas
   por sí sola, pero `Activar copia automatica de facturacion.cmd` también registra (solo para tu
   usuario, sin administrador) el protocolo `smartdispatch-copia:`; el botón lo abre y Windows corre

@@ -90,14 +90,20 @@ function Copy-Days([string]$root, [string]$dest) {
     return 2
   }
   New-Item -ItemType Directory -Path $dest -Force | Out-Null
-  for ($i = $Days - 1; $i -ge 0; $i--) {
-    $d = (Get-Date).Date.AddDays(-$i)
+  $today = (Get-Date).Date
+  $days = @(($Days - 1)..0 | ForEach-Object { $today.AddDays(-$_) })
+  Write-Out 'Buscando en EMAIL_PROD (220 mil archivos; un solo recorrido, de unos segundos a ~1 minuto si el servidor va lento)...'
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $reports = Find-FacturaReports $root $days     # UN listado para todos los dias (antes: uno por dia)
+  $scan = $clock.Elapsed.TotalSeconds
+  foreach ($d in $days) {
     $label = '{0:dd-MM-yyyy}' -f $d
-    $report = Find-FacturaReport $root $d
+    $report = $reports['{0:yyyy-MM-dd}' -f $d]
     if (-not $report) { Write-Out "$label  sin reporte todavia"; continue }
     $result = Copy-Report $report (Join-Path $dest "FACTURACION $label.txt")
     Write-Out ("{0}  {1}  ({2:N1} MB, corrida de las {3:HH:mm})" -f $label, $result, ($report.Length / 1MB), $report.LastWriteTime)
   }
+  Write-Out ("Listo en {0:N0} s (busqueda: {1:N0} s)." -f $clock.Elapsed.TotalSeconds, $scan)
   return 0
 }
 
