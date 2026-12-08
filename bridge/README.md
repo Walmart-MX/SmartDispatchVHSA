@@ -17,9 +17,16 @@ puede explorar esa carpeta, pero PowerShell sí, en menos de un segundo y **sin 
 3. Listo: a partir de ahí, **Buscar y cargar** trae también la facturación.
 
 Otros usos:
+- **Botón «Copiar ahora» en la app** (Mis carpetas → Facturación): la app no puede ejecutar programas
+  por sí sola, pero `Activar copia automatica de facturacion.cmd` también registra (solo para tu
+  usuario, sin administrador) el protocolo `smartdispatch-copia:`; el botón lo abre y Windows corre
+  este mismo script. La primera vez Edge pregunta si abre «Windows PowerShell»: elige **Abrir** y
+  marca «Permitir siempre». El comando registrado **no recibe la URL**, así que ninguna página
+  puede pasarle parámetros. Si tu administrador bloquea los protocolos externos en Edge, el botón
+  no hará nada: usa `Copiar facturacion ahora.cmd`.
 - **`Copiar facturacion ahora.cmd`**: copia ya (los últimos 5 días) y muestra el resultado. Úsalo si
   el reporte llegó tarde o si no activaste la tarea.
-- `powershell -File Copiar-Facturacion.ps1 -Desinstalar` quita la tarea programada.
+- `powershell -File Copiar-Facturacion.ps1 -Desinstalar` quita la tarea programada y el protocolo.
 - Parámetros: `-Dest <carpeta>`, `-Source <EMAIL_PROD>`, `-Days <n>`, `-Quiet`.
 - Es **solo lectura** sobre `EMAIL_PROD`. Copia a un `.tmp` y renombra (la app nunca ve un archivo
   a medias), no reescribe lo que ya está al día y deja el resultado en `ultima-copia.log` de la carpeta destino.

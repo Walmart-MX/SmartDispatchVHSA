@@ -29,7 +29,7 @@ const SOURCES = [
     missing: 'No hay LoadPreview_*.csv de ese día en Descargas — descárgalo de WTMS y arrástralo a su tarjeta (es lo único manual).' },
   { kind: 'pdfs',        loader: 'pdf',    label: 'PDFs de cargas' },
   { kind: 'facturacion', loader: 'montos', label: 'Reporte de Facturación',
-    missing: 'Aún no hay reporte de ese día: llega a las 21:00. Si ya llegó, ejecuta «Copiar facturacion ahora.cmd» (carpeta bridge) o arrástralo.' },
+    missing: 'Aún no hay reporte de ese día: llega a las 21:00. Si ya llegó, pulsa «Copiar ahora» en «Mis carpetas» → Facturación (o arrástralo).' },
 ];
 /** Lo que dice la fila cuando ninguna fuente puede buscar ese archivo. */
 const NO_SOURCE = {

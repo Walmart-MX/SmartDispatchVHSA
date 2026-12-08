@@ -23,6 +23,11 @@
 
   Programada (-Instalar): corre todos los dias a las 21:10 y al iniciar sesion (si la PC estaba
   apagada a las 21:10 se pone al corriente al prenderla). Hay que dejar esta carpeta donde esta.
+
+  Desde la app (-Instalar tambien lo hace): registra el protocolo "smartdispatch-copia:" en el
+  usuario actual (HKCU, sin administrador). Con eso el boton "Copiar ahora" de SmartDispatch
+  (Mis carpetas -> Facturacion) ejecuta este mismo script. El comando registrado NO recibe la URL:
+  ninguna pagina puede pasarle parametros; solo puede pedir "copia lo de siempre".
 #>
 param(
   [string]$Dest = '',
@@ -31,7 +36,8 @@ param(
   [switch]$Quiet,
   [switch]$Instalar,
   [switch]$Desinstalar,
-  [string]$TaskName = 'SmartDispatch - Copiar facturacion'
+  [string]$TaskName = 'SmartDispatch - Copiar facturacion',
+  [string]$Protocol = 'smartdispatch-copia'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -113,6 +119,17 @@ function Install-DailyTask {
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $daily -Settings $settings -Description $desc -Force | Out-Null
     Write-Out 'Programada: todos los dias a las 21:10 (esta PC no permite "al iniciar sesion"; si estaba apagada, usa "Copiar facturacion ahora").'
   }
+  Register-CopyProtocol $taskArgs
+}
+
+# "smartdispatch-copia:" -> este script (mismos argumentos que la tarea). Solo HKCU: no pide administrador.
+function Register-CopyProtocol([string]$taskArgs) {
+  $key = "HKCU:\Software\Classes\$Protocol"
+  New-Item -Path "$key\shell\open\command" -Force | Out-Null
+  Set-ItemProperty -Path $key -Name '(default)' -Value 'URL:SmartDispatch copiar facturacion'
+  Set-ItemProperty -Path $key -Name 'URL Protocol' -Value ''
+  Set-ItemProperty -Path "$key\shell\open\command" -Name '(default)' -Value ('powershell.exe ' + $taskArgs)
+  Write-Out 'SmartDispatch ya puede pedir "Copiar ahora" desde la app (Edge preguntara la primera vez).'
 }
 
 function Uninstall-DailyTask {
@@ -120,6 +137,7 @@ function Uninstall-DailyTask {
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
     Write-Out 'Tarea programada eliminada.'
   } else { Write-Out 'No habia tarea programada.' }
+  Remove-Item -Path "HKCU:\Software\Classes\$Protocol" -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 # ------------------------------------------------------------------- principal

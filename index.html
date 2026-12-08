@@ -283,6 +283,8 @@ body:not(.app-authed) .shell{display:none!important}
 .folder-info{display:grid;gap:2px;min-width:240px;flex:1}
 .folder-name{font-family:var(--mono);overflow-wrap:anywhere}
 .folder-hint{color:var(--text-2)}
+.folder-warn{color:var(--red,#b91c1c);font-weight:600}
+.folder-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .folder-note{font-style:italic}
 
 /* ══ MODO DE LA PANTALLA (dic-2026) — features/folders/folder-panel.js pone #prepGrid[data-prep]:
@@ -308,6 +310,10 @@ body:not(.app-authed) .shell{display:none!important}
 .hero-chip{font-size:12px;font-weight:600;padding:4px 10px;border-radius:100px;background:var(--surface);border:1px solid var(--green)}
 .hero-chip span{color:var(--green);font-weight:800}
 .hero-chip small{color:var(--text-2);font-family:var(--mono);font-size:11px;font-weight:400}
+/* Las 4 carpetas elegidas pero falta algun permiso: ambar (hay algo que hacer), no verde */
+.prep-grid[data-prep="ready"][data-perm="missing"] .bridge-card{border-color:var(--brand-accent);background:linear-gradient(120deg,var(--amber-soft),var(--surface) 65%)}
+.hero-chip-warn{border-color:var(--brand-accent)}
+.hero-chip-warn span{color:#b45309}
 .hero-action{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .prep-grid[data-prep="ready"] .hero-action .btn{font-size:15px;padding:12px 28px}
 .prep-grid[data-prep="ready"] #bridgeSetup{display:none}
@@ -1347,10 +1353,10 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
               </div>
               <!-- MODO ready (las 4 carpetas elegidas): compacto; el protagonista pasa a ser el WTMS. -->
               <div class="only-ready">
-                <span class="hero-ribbon hero-ribbon-ok">Configurado</span>
-                <h2 class="hero-title">Todo listo para cargar el día</h2>
+                <span class="hero-ribbon hero-ribbon-ok" id="heroReadyRibbon">Configurado</span>
+                <h2 class="hero-title" id="heroReadyTitle">Todo listo para cargar el día</h2>
                 <ul class="hero-chips" id="folderChips"></ul>
-                <p class="hero-sub">Solo falta arrastrar el reporte WTMS.</p>
+                <p class="hero-sub" id="heroReadySub">Solo falta arrastrar el reporte WTMS.</p>
               </div>
             </div>
             <div class="hero-action">
@@ -1362,7 +1368,8 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
           <ul class="bridge-list" id="bridgeList" aria-live="polite"></ul>
           <details class="bridge-setup" id="folderSetup">
             <summary id="folderSetupSummary">Mis carpetas</summary>
-            <p>Elige cada carpeta <b>una sola vez</b> en este equipo: la app la recuerda. En la ventana que se abre puedes <b>pegar la ruta completa</b> en la barra de direcciones. Al cargar, Edge puede pedir permiso para leerla: elige <b>Permitir</b>.</p>
+            <p>Elige cada carpeta <b>una sola vez</b> en este equipo: la app la recuerda. En la ventana que se abre puedes <b>pegar la ruta completa</b> en la barra de direcciones. Al cargar, Edge pregunta si puede leerla: elige <b>Permitir</b> (y, si te lo ofrece, <b>Permitir en cada visita</b> para que no vuelva a preguntar).</p>
+            <p class="bridge-msg" id="folderMsg" role="alert" data-type="err" hidden></p>
             <ul class="folder-list" id="folderList"></ul>
           </details>
           <details class="bridge-setup" id="bridgeSetup">
