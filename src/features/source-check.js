@@ -36,8 +36,13 @@
  * caso real 1104.pdf con facturas "04659…"). diffCount NO cambia: sigue
  * contando cada entrega faltante, solo cambia cómo se agrupan para mostrarlas.
  *
+ * SIN CAJAS (dic-2026, ruta 5405 del 09-12): la ruta entera venía en el ruteo sin
+ * CAJAS, ruteo-status.js no la tomó como entregas y sus 5 tiendas salían "solo en
+ * PDF" — cierto para la app, engañoso para el equipo. Cada solo-PDF trae ahora
+ * `sinCajas` (está en State.xlsSinCajas) para mostrarla aparte. diffCount NO cambia.
+ *
  * Dependencias:
- *   - State (core/state.js) — lee State.xlsData / State.pdfData / State.pdfSinDatos / State.pdfConteo / State.includedPdfOnly
+ *   - State (core/state.js) — lee State.xlsData / State.xlsSinCajas / State.pdfData / State.pdfSinDatos / State.pdfConteo / State.includedPdfOnly
  *   - excelEntregaKey, pdfBlocks (processors/pdf-only.js) — claves y bloques compartidos con merge.js
  *   - COL_RUTA (core/constants.js)
  */
@@ -71,7 +76,7 @@ function _archivoSinDatos(ruta) {
  *
  * @returns {null|{
  *   excelCount:number, pdfCount:number, matchCount:number, diffCount:number,
- *   missingInPdf:string[], onlyInPdf:Array<{key:string,label:string,included:boolean}>,
+ *   missingInPdf:string[], onlyInPdf:Array<{key:string,label:string,included:boolean,sinCajas:boolean}>,
  *   rutasSinPdf:Array<{ruta:string, entregas:number, archivo:string|null}>,
  *   pdfConteo:Array<{archivo:string, ruta:string, declaradas:number, leidas:number}>,
  *   status:'ok'|'warn'
@@ -96,7 +101,11 @@ export function compareExcelPdf() {
 
   const missingAll   = [...excelKeys].filter(k => !pdfKeys.has(k));
   const onlyInPdf    = [...pdfKeys].filter(k => !excelKeys.has(k))
-    .map(key => ({ key, label: _fmtKey(key), included: State.includedPdfOnly.has(key) }));
+    .map(key => ({
+      key, label: _fmtKey(key),
+      included: State.includedPdfOnly.has(key),
+      sinCajas: State.xlsSinCajas.has(key)   // sí está en el ruteo, pero sin CAJAS
+    }));
   const matchCount   = excelKeys.size - missingAll.length;
   const diffCount    = missingAll.length + onlyInPdf.filter(o => !o.included).length;
 

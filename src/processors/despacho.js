@@ -25,7 +25,6 @@ import { colLetter, gridFromA1 } from '../utils/sheet.js';
 
 const DAY_SHEET_RE  = /^(\d{2})-(\d{2})-(\d{4})$/;
 const HEADER_SEARCH = 15;   // el encabezado vive en la fila 5; margen por si pegan desde más abajo
-const PREVIEW_ROWS  = 5;
 const SERIAL_1901   = 367;  // serial < 367 = fecha de 1900: error de captura (22-10, ruta 6110: "04/01/1900 11:45")
 
 const normHeader = v => stripAccents(String(v ?? '')).toUpperCase().replace(/\s+/g, ' ').trim();
@@ -71,7 +70,7 @@ function locateColumns(header, anchored) {
         warnings.push(`${colLetter(i)} dice "${String(header[i] ?? '').trim()}" (esperaba ${def.label}, leída por posición)`);
       }
     }
-    return { idx, how: 'columnas fijas', warnings };
+    return { idx, warnings };
   }
 
   // Columnas sueltas: nombre EXACTO (nunca "contiene"). SALIDA: gana la última (la de caseta va después de la programada).
@@ -84,7 +83,7 @@ function locateColumns(header, anchored) {
     }
   });
   const missing = Object.keys(DESP_COLS).filter(f => idx[f] === undefined).map(f => DESP_COLS[f].label);
-  return { idx, how: 'por encabezado (columnas sueltas)', warnings: missing.length ? [`sin columna: ${missing.join(', ')}`] : [] };
+  return { idx, warnings: missing.length ? [`sin columna: ${missing.join(', ')}`] : [] };
 }
 
 /**
@@ -113,7 +112,7 @@ const cellText = v => (typeof v === 'number' ? String(Math.trunc(v)) : String(v 
  * @param {Array<Array>} grid
  * @param {{fecha: Date|null, headerRow?: number}} opts — día operativo para las horas sueltas (sin ruteo: hoy);
  *   headerRow = archivo: fila de encabezado fija y grid alineado a A (posición pura, sin buscar títulos)
- * @returns {{data: Map<string,object>, preview: object[], idx: object, how: string, warnings: string[]}}
+ * @returns {{data: Map<string,object>, warnings: string[]}}
  */
 export function parseStatusGrid(grid, { fecha = null, headerRow } = {}) {
   const day      = fecha || new Date();
@@ -121,10 +120,9 @@ export function parseStatusGrid(grid, { fecha = null, headerRow } = {}) {
   const hdrRow   = anchored ? headerRow : grid.slice(0, HEADER_SEARCH).findIndex(r => (r || []).some(c => normHeader(c) === 'RUTA'));
   if (hdrRow < 0 || !grid[hdrRow]) throw new Error('No encontré la fila de encabezado (RUTA, H. DESP, ID MASTER…). Copia incluyendo el encabezado.');
 
-  const { idx, how, warnings } = locateColumns(grid[hdrRow], anchored);
+  const { idx, warnings } = locateColumns(grid[hdrRow], anchored);
   const at   = (r, field) => (idx[field] === undefined ? '' : r[idx[field]]);
   const data = new Map();
-  const preview = [];
 
   for (const r of grid.slice(hdrRow + 1)) {
     const ruta = cellText(at(r || [], 'ruta'));
@@ -137,10 +135,9 @@ export function parseStatusGrid(grid, { fecha = null, headerRow } = {}) {
       idIda:  cellText(at(r, 'idIda'))
     };
     data.set(ruta, row);
-    if (preview.length < PREVIEW_ROWS) preview.push({ ruta, ...row });
   }
   if (!data.size) throw new Error('El encabezado está, pero no hay filas con RUTA debajo.');
-  return { data, preview, idx, how, warnings };
+  return { data, warnings };
 }
 
 /** Texto pegado (tab / ; / ,) → parseStatusGrid. */

@@ -23,6 +23,10 @@
  *     descartan). CAJAS con texto ("3T" = 3 tarimas movidas por sistema,
  *     ej. ruta 6307/4914 del 22-10) se CONSERVA tal cual — el equipo
  *     necesita verlo así (la macro lo convertía en 3 con Val()).
+ *   - SIN CAJAS (dic-2026, ruta 5405 del 09-12): una fila con DETTE numérico
+ *     pero CAJAS vacía NO es entrega (la regla de arriba no cambia), pero ya
+ *     no se pierde en silencio: sale en `sinCajas` para que la Validación de
+ *     fuentes diga "está en el ruteo pero sin CAJAS" en vez de "solo en PDF".
  *   - TRACTOR = valor de la columna RUTA en la fila SIGUIENTE al
  *     encabezado; si está vacío, se usa la UNIDAD.
  *   - Horas (LLEGADA/SOLICITUD/FORMADO/ENRAMPE/RETIRO/CASETA):
@@ -129,6 +133,8 @@ function hubMarker(v) {
 
 /** Entrega = fila con DETTE numérico y CAJAS que empieza con número. Única definición. */
 const isEntrega = r => isNum(r[C.DETTE]) && isCajas(r[C.CAJAS]);
+/** Tiene tienda (DETTE numérico) pero le faltan las CAJAS: parece entrega y no lo es. */
+const isSinCajas = r => isNum(r[C.DETTE]) && !isCajas(r[C.CAJAS]);
 
 /** Columnas que SOLO la fila-encabezado de una ruta real trae llenas (seteo y tipo de carga). */
 const ROUTE_EVIDENCE = [C.SETEO, C['TIF/FITO'], C['CONGE/REFRI']];
@@ -190,8 +196,11 @@ function groupRoutes(grid, headerIdx) {
 /**
  * @param {Array<Array>} grid   matriz de la hoja alineada a la columna A (incluye encabezado)
  * @param {{fecha: Date}} opts
- * @returns {{rows: Array<object>, rutas: number, warnings: string[], avisos: string[]}}
- *   warnings = títulos cambiados; avisos = filas que NO se tomaron como ruta (ver groupRoutes)
+ * @returns {{rows: Array<object>, rutas: number, warnings: string[], avisos: string[],
+ *   sinCajas: Array<{RUTA, DETTE}>}}
+ *   warnings = títulos cambiados; avisos = filas que NO se tomaron como ruta (ver groupRoutes);
+ *   sinCajas = filas con DETTE y sin CAJAS que se dejaron fuera, con forma de fila
+ *   (RUTA/DETTE) para que excelEntregaKey() (processors/pdf-only.js) les saque la clave
  * @throws {Error} si el encabezado no es el formato crudo
  */
 export function flattenRuteoStatus(grid, { fecha }) {
@@ -201,6 +210,7 @@ export function flattenRuteoStatus(grid, { fecha }) {
 
   const fechaDMY = { dd: fecha.getDate(), mm: fecha.getMonth() + 1, yyyy: fecha.getFullYear() };
   const out = [];
+  const sinCajas = [];
   const { groups, avisos } = groupRoutes(grid, headerIdx);
 
   for (const g of groups) {
@@ -224,6 +234,7 @@ export function flattenRuteoStatus(grid, { fecha }) {
       CASETA: adjustedTime(fecha, h[C.CASETA]),
       'TIF/FITO': tifFito
     };
+    g.body.filter(isSinCajas).forEach(r => sinCajas.push({ RUTA: h[C.RUTA], DETTE: r[C.DETTE] }));
     const entregas = g.body.filter(isEntrega);
     entregas.forEach((r, i) => {
       out.push({
@@ -233,5 +244,5 @@ export function flattenRuteoStatus(grid, { fecha }) {
       });
     });
   }
-  return { rows: out, rutas: groups.length, warnings, avisos };
+  return { rows: out, rutas: groups.length, warnings, avisos, sinCajas };
 }

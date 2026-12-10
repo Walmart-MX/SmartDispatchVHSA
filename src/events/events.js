@@ -224,7 +224,7 @@ import { setSourceMode } from '../features/source-mode.js';
 import { MODE_MACRO, MODE_SIN_MACRO } from '../core/constants.js';
 import { ConfirmDialog } from '../ui/confirm-dialog.js';
 import { runMerge } from '../processors/merge.js';
-import { screenCount as pdfOnlyScreenCount } from '../processors/pdf-only.js';
+import { screenCount as pdfOnlyScreenCount, excelEntregaKey } from '../processors/pdf-only.js';
 import { runSVE } from '../features/validation/sve.js';
 import { exportXLSX } from '../features/export.js';
 import { addOperator, deleteOperator, importOperators } from '../features/catalog.js';
@@ -494,7 +494,7 @@ export const Events = {
       const note = (!replaceAll && updatedRutas.size)
         ? ` · ${updatedRutas.size} ruta${updatedRutas.size > 1 ? 's' : ''} actualizada${updatedRutas.size > 1 ? 's' : ''}`
         : '';
-      UI.setSourceStatus('pdf', true, '✓ Completo',
+      UI.setSourceStatus('pdf', true, 'Completo',
         `+${ok} archivo${ok !== 1 ? 's' : ''} · ${rutasCount} rutas · ${uniqueCount} entregas${note}`);
     }
 
@@ -529,15 +529,16 @@ export const Events = {
       // así que un Excel rechazado no pisa uno válido cargado antes. En modo
       // sin macro devuelve factData=null: no hay concentrado (el GLS sale del
       // Reporte de Facturación y la hora de facturación queda en blanco).
-      const { rows, factData, factSheetLabel } = await processXLS(file, { mode: State.mode || undefined });
+      const { rows, factData, factSheetLabel, sinCajas } = await processXLS(file, { mode: State.mode || undefined });
       State.xlsSource = rows;   // antes del paso DESCO — ver triggerMerge()
       State.xlsData   = rows;
+      State.xlsSinCajas = new Set(sinCajas.map(excelEntregaKey));   // ver core/state.js
       State.xlsLabel  = `${rows.length} rutas · ${factSheetLabel}`;
       // El concentrado solo cruza las facturas de HOY; ya no escribe el
       // caché (lo alimenta el Reporte de Facturación — ver feedFactCache).
       if (factData) State.factData = factData;
 
-      UI.setSourceStatus('xls', true, '\u2713 Completo', State.xlsLabel);
+      UI.setSourceStatus('xls', true, 'Completo', State.xlsLabel);
 
       UI.hideProgress();
       Events.triggerMerge();
@@ -578,11 +579,11 @@ export const Events = {
       });
       if (!ok) return false;
     }
-    State.xlsData = null; State.xlsSource = null; State.xlsLabel = '';
+    State.xlsData = null; State.xlsSource = null; State.xlsLabel = ''; State.xlsSinCajas = new Set();
     State.factData = new Map();
     setSourceMode(mode);
     UI.applySourceMode(mode);
-    UI.setSourceStatus('xls', false, 'Arrastra o haz clic', UI.xlsCardText(mode).sub);
+    UI.setSourceStatus('xls', false, 'Pendiente', UI.xlsCardText(mode).sub);
     Events.triggerMerge();
     return true;
   },
@@ -600,7 +601,7 @@ export const Events = {
       const { data } = processWTMS(raw);
       State.wtmsData = data;
 
-      UI.setSourceStatus('wtms', true, '✓ Completo', `${data.size} cargas`);
+      UI.setSourceStatus('wtms', true, 'Completo', `${data.size} cargas`);
 
       UI.hideProgress();
       Events.triggerMerge();
@@ -694,7 +695,7 @@ export const Events = {
       const plural = (n, s) => `${n} ${s}${n !== 1 ? 's' : ''}`;
       const nota = (adjusted.length ? ` · ${plural(adjusted.length, 'ruta')} a HUB ajustada${adjusted.length !== 1 ? 's' : ''}` : '')
                  + (quitadas.length ? ` · sin PDF quitada${quitadas.length !== 1 ? 's' : ''}: ${quitadas.map(q => `${q.ruta}/${q.dette}`).join(', ')}` : '');
-      UI.setSourceStatus('xls', true, '\u2713 Completo', `${State.xlsData.length} rutas${State.xlsLabel.replace(/^\d+ rutas/, '')}${nota}`);
+      UI.setSourceStatus('xls', true, 'Completo', `${State.xlsData.length} rutas${State.xlsLabel.replace(/^\d+ rutas/, '')}${nota}`);
     }
 
     // NUEVO (ago-2026 — validación informativa Excel vs PDF, ver nota de

@@ -76,7 +76,7 @@ function readStatusWorkbook(buf, sheetName, fileName) {
   const wb   = XLSX.read(buf, { type: 'array' });
   const grid = gridFromA1(wb.Sheets[sheetName]);   // columnas FIJAS: el índice 0 tiene que ser la A
   const { date, fromName } = resolveFecha(fileName);
-  const { rows, warnings, avisos } = flattenRuteoStatus(grid, { fecha: date });
+  const { rows, warnings, avisos, sinCajas } = flattenRuteoStatus(grid, { fecha: date });
   if (!rows.length) {
     throw new Error('El ESTATUS RUTAS no trae entregas (filas con DETTE y CAJAS) — verifica el archivo.');
   }
@@ -88,7 +88,7 @@ function readStatusWorkbook(buf, sheetName, fileName) {
     + (avisos.length ? ` · \u26A0 ${avisos.length} fila(s) no eran ruta y se unieron a la ruta más cercana: ${avisos.slice(0, 2).join('; ')}${avisos.length > 2 ? '…' : ''}` : '');
   const p = n => String(n).padStart(2, '0');
   const fechaTxt = `${p(date.getDate())}/${p(date.getMonth() + 1)}/${date.getFullYear()}${fromName ? '' : ' (hoy)'}`;
-  return { rows, factData: null, ruteoName: sheetName, factSheetLabel: `ESTATUS RUTAS · ${fechaTxt}${aviso}` };
+  return { rows, factData: null, ruteoName: sheetName, factSheetLabel: `ESTATUS RUTAS · ${fechaTxt}${aviso}`, sinCajas };
 }
 
 /**
@@ -105,7 +105,8 @@ function readStatusWorkbook(buf, sheetName, fileName) {
  *   rows: Array<object>,
  *   factData: Map<string, {gls:string, horaFact:string}>|null,   // null = formato crudo (facturas van aparte)
  *   ruteoName: string,
- *   factSheetLabel: string
+ *   factSheetLabel: string,
+ *   sinCajas: Array<{RUTA, DETTE}>   // filas con DETTE y sin CAJAS (solo formato crudo; [] en macro)
  * }>}
  * @throws {Error} si falta la hoja de facturas, no tiene columna de
  *   invoice reconocible, o no contiene ninguna factura (solo formato macro)
@@ -211,5 +212,5 @@ export async function processXLS(file, { mode } = {}) {
   }
   const factSheetLabel = `${newFactData.size} facturas (${factName})`;
 
-  return { rows: raw, factData: newFactData, ruteoName, factSheetLabel };
+  return { rows: raw, factData: newFactData, ruteoName, factSheetLabel, sinCajas: [] };
 }

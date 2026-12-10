@@ -245,20 +245,37 @@ function renderStepper() {
 }
 
 /**
- * Navega a cualquiera de las 6 pantallas reales de la app. Si el id
- * pertenece a STEPS (los 5 pasos numerados del flujo operativo), el
- * indicador del stepper se actualiza; Administración ('admin') está
- * fuera de ese flujo — se accede por su propio botón en el topbar y no
- * mueve el indicador de progreso.
+ * Navega a cualquiera de las pantallas reales de la app. Si el id
+ * pertenece a STEPS (los pasos numerados del flujo operativo), el
+ * indicador del stepper se actualiza; Configuración ('config', que desde
+ * dic-2026 incluye lo que era Administración) está fuera de ese flujo:
+ * se abre con su botón de la barra, siempre en «Carpetas y día».
  */
 function goStep(id) {
+  const wasConfig = document.querySelector('.screen.active')?.dataset.screen === 'config';
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.dataset.screen === id));
   const idx = STEPS.findIndex(s => s.id === id);
   if (idx > -1) { currentStepIdx = idx; renderStepper(); }
   const configButton = document.getElementById('btnConfig');
-  if (id === 'config') { configButton?.setAttribute('aria-current', 'page'); ConfigScreen.enter(); }
+  if (id === 'config') {
+    configButton?.setAttribute('aria-current', 'page');
+    if (!wasConfig) showConfigPanel('equipo');
+    ConfigScreen.enter();
+  }
   else configButton?.removeAttribute('aria-current');
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/** Muestra un panel del menú de Configuración (data-admin) y carga lo que ese panel pide al abrirse. */
+function showConfigPanel(panel) {
+  document.querySelectorAll('#adminNav [data-admin]').forEach(b => {
+    const on = b.dataset.admin === panel;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.admin-panel').forEach(p => p.classList.toggle('active', p.dataset.adminPanel === panel));
+  if (panel === 'maint') { Events.loadMaintenanceCenter(); Events.loadCitaPatterns(); }
+  if (panel === 'users') refreshUsersAdmin();
 }
 
 /**
@@ -539,7 +556,6 @@ async function continueInit() {
   Motion.wireButtonRipple(); // idempotente — ver nota en motion.js
 
   renderStepper();
-  document.getElementById('btnAdmin').addEventListener('click', () => goStep('admin'));
 
   // FactCache viene de Supabase PAGINADO (puede tardar segundos): corre en
   // paralelo para no retrasar la app. Se FUSIONA en vez de
@@ -870,14 +886,8 @@ async function continueInit() {
     document.getElementById('adminNav').addEventListener('click', e => {
     const gotoBtn = e.target.closest('[data-admin-goto]');
     if (gotoBtn) { goStep(gotoBtn.dataset.adminGoto); return; }
-
-    const btn = e.target.closest('.admin-nav-item');
-    if (!btn) return;
-
-    document.querySelectorAll('.admin-nav-item').forEach(b => b.classList.toggle('active', b === btn));
-    document.querySelectorAll('.admin-panel').forEach(p => p.classList.toggle('active', p.dataset.adminPanel === btn.dataset.admin));
-    if (btn.dataset.admin === 'maint') { Events.loadMaintenanceCenter(); Events.loadCitaPatterns(); }
-    if (btn.dataset.admin === 'users') refreshUsersAdmin();
+    const btn = e.target.closest('[data-admin]');   // «Mi cuenta y apariencia» abre su modal (config-screen.js), no un panel
+    if (btn) showConfigPanel(btn.dataset.admin);
   });
   document.getElementById('mcVentanaFile').addEventListener('change', function() {
     Events.importMasterCatalog('ventanaRecibo', this.files[0]); this.value = '';
@@ -1052,9 +1062,6 @@ async function continueInit() {
     if (!btn) return;
     Events.deleteCitaPattern(btn.dataset.citaPatternDelete);
   });
-
-  document.getElementById('btnHistoryOpenAdmin')?.addEventListener('click', () => Events.openHistory());
-  document.getElementById('btnOpenSettingsAdmin')?.addEventListener('click', () => UI.openModal());
 
   document.getElementById('btnCacheHistClear').addEventListener('click', async () => {
     const ok = await ConfirmDialog.confirm({

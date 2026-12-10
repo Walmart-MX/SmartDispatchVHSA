@@ -1,7 +1,7 @@
 /**
  * features/account/user-menu.js
  * Menú del usuario (arriba a la derecha): el nombre dejó de ser decoración y abre un menú con
- * «Mi cuenta y apariencia», «Centro de configuración», «Cambiar de usuario» y «Cerrar sesión».
+ * «Mi cuenta y apariencia», «Configuración», «Cambiar de usuario» y «Cerrar sesión».
  * Accesible: botón con aria-haspopup/expanded, Esc cierra y devuelve el foco, flechas recorren
  * las opciones, un clic afuera cierra. No sabe NADA de sesiones: recibe las acciones (cableadas
  * en core/app.js), como el resto de los paneles.

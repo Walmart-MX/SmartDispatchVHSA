@@ -13,6 +13,7 @@ import { WorkDay, WORKDAY_EVENT, dayFileText, monthLabel, fiscalLabel } from '..
 import { FolderPanel } from '../folders/folder-panel.js';
 
 const $ = id => document.getElementById(id);
+let _entering = Promise.resolve();   // la relectura de carpetas que lanzó la última entrada a la pantalla
 
 function paintMonth(iso) {
   $('cfgDay').textContent = dayFileText(iso) || '—';
@@ -35,11 +36,17 @@ export const ConfigScreen = {
     $('cfgChangeDay').addEventListener('click', () => { goTo('prep'); $('bridgeDate').focus(); });
     $('cfgAppearance').addEventListener('click', openAppearance);
     $('cfgBannerAction').addEventListener('click', focusFirstPending);
+    // Banner de Preparación: lleva a Configuración y deja el foco en lo primero que falta.
+    $('prepFolders')?.querySelector('[data-setup-go]').addEventListener('click', async () => {
+      goTo('config');
+      await _entering;
+      focusFirstPending();
+    });
   },
 
   /** Al entrar a la pantalla: relee permisos y archivos (Edge puede haberlos cambiado desde la última vez). */
   enter() {
     paintMonth(WorkDay.iso());
-    return FolderPanel.refresh();
+    return (_entering = FolderPanel.refresh());
   },
 };

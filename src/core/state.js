@@ -82,6 +82,11 @@ export const State = {
   pdfConteo: new Map(),
   // xlsData: Array<rawRow> de la hoja RUTEO NUEVO, o null si no se ha cargado.
   xlsData: null,
+  // xlsSinCajas: Set<'ruta||dette'> — filas del ruteo con tienda (DETTE) pero SIN CAJAS, que
+  // por eso no son entrega (dic-2026, ruta 5405 del 09-12: la ruta entera venía sin CAJAS y
+  // sus 5 tiendas salían "solo en PDF"). Solo para que la Validación de fuentes diga "está en
+  // el ruteo pero sin CAJAS" (features/source-check.js). No se persiste.
+  xlsSinCajas: new Set(),
   // mode: 'sinmacro' (el de siempre) | 'macro' (excepción puntual) — ver features/source-mode.js.
   // Literal = MODE_SIN_MACRO: no se importa porque constants.js ya importa este archivo.
   mode: 'sinmacro',

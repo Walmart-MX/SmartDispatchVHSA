@@ -656,7 +656,7 @@ export function runSVE(rows, screenCount, excludedCount) {
   });
   noVentanaByRuta.forEach(({ cnt, rowIds }, ruta) => rawAdd(SVE_INFO,'no_ventana', ruta,'FORMATO / TIENDA / ESTADO',
     `Ruta ${ruta}: DETTE no encontrado en el catálogo Ventana de Recibo.`,
-    'Verifica el DETTE en RUTEO NUEVO o actualiza el catálogo en Administración.',
+    'Verifica el DETTE en RUTEO NUEVO o actualiza el catálogo en Configuración.',
     cnt>1?`×${cnt}`:'',
     [...rowIds]));
 
@@ -676,7 +676,7 @@ export function runSVE(rows, screenCount, excludedCount) {
     const fl = [...fields].join(', ');
     rawAdd(SVE_INFO,'no_pool', ruta, fl,
       `Ruta ${ruta}: ${fl} no encontrado en el catálogo Pool Real.`,
-      'Verifica TRACTOR/REMOLQUE (UNIDAD) en RUTEO NUEVO o actualiza el catálogo en Administración.',
+      'Verifica TRACTOR/REMOLQUE (UNIDAD) en RUTEO NUEVO o actualiza el catálogo en Configuración.',
       '', [...rowIds]);
   });
 

@@ -107,7 +107,8 @@ async function onCopyNow() {
   if (summary) await render();   // ya hay archivo nuevo: refresca las filas
 }
 
-// ── Avance: banner de Configuración + pastilla de Preparación ──────────────────────────────
+// ── Avance: banner de Configuración + banner de Preparación ──────────────────────────────
+/** step: 'ok' (todo listo) · 'pick' (faltan carpetas por elegir) · 'grant' (elegidas, falta permiso). */
 function summarize(states) {
   const total = FOLDER_KINDS.length;
   const chosen = _handles.size;
@@ -115,14 +116,31 @@ function summarize(states) {
   const missingNames = FOLDER_KINDS.filter(kind => !_handles.has(kind)).map(kind => FOLDERS[kind].label);
   const noPermission = chosen - ready;
   if (ready === total) {
-    return { total, chosen, ready, tone: 'ok', title: 'Todo configurado', sub: `${ready} de ${total} carpetas listas. Elige el día en Preparación y pulsa «Buscar y cargar».` };
+    return { total, chosen, ready, step: 'ok', tone: 'ok', title: 'Todo configurado', sub: `${ready} de ${total} carpetas listas. Elige el día en Preparación y pulsa «Buscar y cargar».` };
   }
   if (chosen < total) {
-    return { total, chosen, ready, tone: 'warn', title: `Falta configurar ${total - chosen} de ${total}: ${missingNames.join(', ')}`,
+    return { total, chosen, ready, step: 'pick', tone: 'warn', title: `Falta configurar ${total - chosen} de ${total}: ${missingNames.join(', ')}`,
       sub: 'Elígelas una sola vez: la app las recuerda hasta que cambie el año o una carpeta.' };
   }
-  return { total, chosen, ready, tone: 'warn', title: `Casi listo: falta permitir ${noPermission} carpeta${noPermission > 1 ? 's' : ''}`,
+  return { total, chosen, ready, step: 'grant', tone: 'warn', title: `Casi listo: falta permitir ${noPermission} carpeta${noPermission > 1 ? 's' : ''}`,
     sub: 'Pulsa «Dar permiso» en cada una. Si Edge te ofrece «Permitir en cada visita», acéptalo y no vuelve a preguntar.' };
+}
+
+/** Lo que cambia en Preparación: ahí el banner invita a ir a Configuración y, con todo listo, es un renglón. */
+const PREP_COPY = {
+  ok:    { title: s => `Carpetas listas · ${s.ready} de ${s.total}`, sub: '', action: 'Ver configuración' },
+  pick:  { title: s => s.title, sub: 'Elígelas una sola vez y «Buscar y cargar» traerá solos el ruteo, el status y los PDFs del día.', action: 'Configurar ahora' },
+  grant: { title: s => s.title, sub: 'Edge pide permiso una vez por sesión: entra y pulsa «Dar permiso» (o solo «Buscar y cargar»).', action: 'Dar permiso' },
+};
+
+/** Pinta UN banner de avance (el de Configuración o el de Preparación): mismo resumen, distinto texto. */
+function paintBanner(banner, { tone, title, sub, dots }) {
+  banner.dataset.tone = tone;
+  banner.querySelector('[data-text]').textContent = title;
+  const subEl = banner.querySelector('[data-sub]');
+  subEl.textContent = sub;
+  subEl.hidden = !sub;
+  banner.querySelector('[data-dots]').innerHTML = dots;
 }
 
 function applySummary(states) {
@@ -132,24 +150,26 @@ function applySummary(states) {
   const summary = !notice ? base
     : base.tone === 'ok' ? { ...base, sub: `${base.sub} Esta PC no recuerda carpetas: habrá que elegirlas de nuevo al abrir la app.` }
     : { ...base, ...notice };
+  const dots = FOLDER_KINDS.map(kind => {
+    const state = !_handles.has(kind) ? '' : states.get(kind) === 'granted' ? 'on' : 'warn';
+    return `<i class="${state}" title="${FOLDERS[kind].label}"></i>`;
+  }).join('');
   const banner = $('cfgBanner');
   if (banner) {
-    banner.dataset.tone = summary.tone;
-    $('cfgBannerTitle').textContent = summary.title;
-    $('cfgBannerSub').textContent = summary.sub;
+    paintBanner(banner, { ...summary, dots });
     paintDiagnostics(_storage.state === 'down');
     $('cfgBannerAction').hidden = summary.tone === 'ok';
-    $('cfgDots').innerHTML = FOLDER_KINDS.map(kind => {
-      const state = !_handles.has(kind) ? '' : states.get(kind) === 'granted' ? 'on' : 'warn';
-      return `<i class="${state}" title="${FOLDERS[kind].label}"></i>`;
-    }).join('');
   }
-  const pill = $('prepFolders');
-  if (pill) {
-    pill.dataset.tone = summary.tone === 'err' ? 'warn' : summary.tone;
-    pill.querySelector('[data-text]').textContent = summary.ready === summary.total
-      ? `Carpetas listas · ${summary.ready} de ${summary.total}`
-      : `Carpetas: ${summary.ready} de ${summary.total} listas`;
+  const prep = $('prepFolders');
+  if (prep) {
+    const copy = PREP_COPY[summary.step];
+    // Con la memoria fallando (notice) se cuenta tal cual; si no, el texto propio de Preparación.
+    const own = notice && summary.tone !== 'ok' ? summary : { ...summary, title: copy.title(summary), sub: copy.sub };
+    paintBanner(prep, { ...own, dots });
+    prep.querySelector('[data-count]').textContent = `${summary.ready} de ${summary.total} listas`;
+    const go = prep.querySelector('[data-setup-go]');
+    go.textContent = notice && summary.tone !== 'ok' ? 'Revisar' : copy.action;
+    go.className = `btn ${summary.tone === 'ok' ? 'btn-ghost btn-sm' : 'btn-primary'}`;
   }
   if (_prevChosen !== null && _prevChosen < summary.total && summary.chosen === summary.total && _storage.state === 'ok') {
     Motion.toast('¡Listo! Tus carpetas quedaron guardadas: desde ahora, un clic carga el día.', 'ok');
@@ -322,9 +342,9 @@ export const FolderPanel = {
     _onChange = onChange || _onChange;
     if (!$('folderList')) return;
     if (!folderPickerSupported()) {
-      $('cfgBanner').dataset.tone = 'err';
-      $('cfgBannerTitle').textContent = 'Este navegador no puede recordar carpetas';
-      $('cfgBannerSub').textContent = 'Usa Microsoft Edge actualizado: sin eso hay que cargar a mano cada día.';
+      const unsupported = { tone: 'err', title: 'Este navegador no puede recordar carpetas', dots: '',
+        sub: 'Usa Microsoft Edge actualizado: sin eso hay que cargar a mano cada día.' };
+      for (const banner of [$('cfgBanner'), $('prepFolders')]) if (banner) paintBanner(banner, unsupported);
       return;
     }
     $('folderList').addEventListener('click', event => {

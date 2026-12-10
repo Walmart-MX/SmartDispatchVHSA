@@ -21,9 +21,6 @@ import {
   processPaste, parseStatusSheet, readStatusBook, listDaySheets, sheetForDate
 } from '../processors/despacho.js';
 
-const IDLE_STATUS = 'Arrastra o haz clic';
-const IDLE_SUB    = 'Sube el STATUS del mes (.xlsm): toma la hoja del día del ruteo';
-const IDLE_FILE   = 'Arrastra aquí el STATUS del mes o haz clic';
 const MAX_NOTES   = 3;
 
 let _onChange = () => {};
@@ -62,7 +59,6 @@ export const DespachoPanel = {
       const days = listDaySheets(book.SheetNames);
       if (!days.length) throw new Error(`${file.name} no trae hojas de día (dd-mm-aaaa)`);
       State.statusBook = { fileName: file.name, book, days };
-      $('despFileName').textContent = file.name;
       DespachoPanel.pickSheet();
     } catch (e) {
       State.statusBook = null;
@@ -112,15 +108,15 @@ export const DespachoPanel = {
     }
   },
 
-  _set({ data, preview, idx, how, warnings }, origin) {
+  /** Fuente lista: la fila dice rutas · hoja · archivo (y los avisos, que se ven aunque la fila esté contraída). */
+  _set({ data, warnings }, origin) {
     State.reviewSessionId = null;   // "reabrir para corregir": nueva fuente = sesión nueva (ver events.js)
     State.despData = data;
     const notes = warnings.length
       ? ` · \u26A0 ${warnings.slice(0, MAX_NOTES).join(' · ')}${warnings.length > MAX_NOTES ? ` · y ${warnings.length - MAX_NOTES} más` : ''}`
       : '';
-    UI.setPasteSt(`\u2713 ${data.size} rutas · ${how}${notes}`, warnings.length ? 'warn' : 'ok');
-    UI.setSourceStatus('desp', true, '\u2713 Completo', `${data.size} rutas · ${origin}`);
-    UI.renderPastePreview(preview, idx);
+    UI.setPasteSt('', '');
+    UI.setSourceStatus('desp', true, 'Completo', `${data.size} rutas · ${origin}${notes}`);
     _onChange();
   },
 
@@ -135,10 +131,8 @@ export const DespachoPanel = {
     State.despData   = new Map();
     State.statusBook = null;
     $('pasteArea').value = '';
-    $('pastePreview').classList.remove('on');
-    $('despFileName').textContent = IDLE_FILE;
     renderSheets([], '');
     UI.setPasteSt('', '');
-    UI.setSourceStatus('desp', false, IDLE_STATUS, IDLE_SUB);
+    UI.setSourceStatus('desp', false, 'Pendiente');
   }
 };

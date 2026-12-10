@@ -1,7 +1,32 @@
 /**
- * features/config/config.css — Centro de configuración: banner de avance, mes en uso,
- * filas de carpetas (con «En uso»), apariencia y Bridge. Tokens y chips vienen de shell.css.
+ * features/config/config.css — pantalla Configuración (dic-2026: incluye lo que era Administración): menú lateral por
+ * grupos y el panel «Carpetas y día» (banner de avance, mes en uso, filas de carpetas con «En uso» y Bridge).
+ * Tokens y chips vienen de shell.css; las reglas base del menú (.admin-*) siguen en el <style> de index.html.
  */
+
+/* ── Menú lateral ── */
+.admin-layout{gap:20px;align-items:start}
+@media (min-width:761px){.admin-layout{grid-template-columns:232px minmax(0,1fr)}}   /* en angosto: una columna */
+.admin-nav{position:sticky;top:calc(var(--topbar-h,64px) + 16px);gap:2px;padding:10px;border-radius:var(--r-lg);
+  background:var(--surface);box-shadow:var(--shadow-md)}
+.admin-nav-group{padding:12px 12px 4px;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
+.admin-nav-group:first-child{padding-top:4px}
+.admin-nav-item{width:100%;font-size:13px;padding:9px 12px}
+.admin-nav-item svg{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.admin-nav-link::after{content:"\2192";margin-left:auto;color:var(--text-3)}   /* abre otra pantalla */
+.admin-nav-item.active::after{color:inherit}
+.admin-body{min-width:0}
+/* La tarjeta de catálogos/mantenimiento solo existe cuando uno de sus paneles está activo */
+.admin-card:not(:has(.admin-panel.active)){display:none}
+
+@media (max-width:760px){
+  .admin-layout{grid-template-columns:minmax(0,1fr)}   /* el menú deslizable no ensancha la columna */
+  .admin-nav{position:static;flex-direction:row;overflow-x:auto;padding:6px;gap:4px}
+  .admin-nav-group{display:none}
+  .admin-nav-item{width:auto;white-space:nowrap}
+}
+
+/* ── Panel «Carpetas y día» ── */
 .cfg-card{padding:20px 24px;margin-bottom:16px}
 .cfg-card h2{display:flex;align-items:center;gap:10px;font-size:17px;color:var(--text);margin-bottom:10px}
 .cfg-card h2::before{content:"";width:6px;height:1.15em;border-radius:3px;background:linear-gradient(var(--amber),var(--amber-deep))}
@@ -30,7 +55,6 @@
 .cfg-row-title strong{font-size:14.5px;color:var(--text)}
 .cfg-row-folder{font-weight:600;font-size:13px;color:var(--text);overflow-wrap:anywhere}
 .cfg-row-usage{display:grid;gap:2px;margin-top:2px;font-size:12.5px;color:var(--text-2)}
-.cfg-row-usage[hidden]{display:none}
 .cfg-row-usage[data-tone="ok"] .cfg-usage-main{color:var(--green)}
 .cfg-row-usage[data-tone="warn"] .cfg-usage-main{color:var(--amber-ink)}
 .cfg-usage-main{font-weight:600;overflow-wrap:anywhere}

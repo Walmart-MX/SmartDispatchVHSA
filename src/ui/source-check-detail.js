@@ -2,7 +2,8 @@
  * ui/source-check-detail.js
  * HTML del detalle de la tarjeta "Validación de fuentes" (Preparación).
  * Puro: recibe el resultado de compareExcelPdf() y devuelve un string — sin
- * tocar el DOM ni State. Los checkboxes de "solo en PDF" llevan
+ * tocar el DOM ni State. Los checkboxes de "solo en PDF" (y de "en el ruteo
+ * pero sin CAJAS", que son solo-PDF con `sinCajas`) llevan
  * data-pdf-only="ruta||destino"; core/app.js los atiende por delegación
  * (un solo listener en #scDetail, no uno por casilla).
  */
@@ -38,6 +39,28 @@ function onlyInPdfItem(o) {
   </label>`;
 }
 
+/** Grupo de casillas "Incluir" (solo-PDF y sin-CAJAS comparten formato y listener): "Título (n) — qué hacer". */
+const pdfOnlyGroup = (title, hint, items) => items.length
+  ? group(`${title} (${items.length}) — ${hint}`,
+          `<div class="sc-detail-list sc-pdf-only-list">${items.map(onlyInPdfItem).join('')}</div>`)
+  : '';
+
+/** Rutas (sin repetir, en orden) de las entregas que el ruteo trae sin CAJAS y nadie ha incluido. */
+const rutasSinCajas = result => [...new Set((result.onlyInPdf || [])
+  .filter(o => o.sinCajas && !o.included).map(o => o.key.split('||')[0]))];
+
+/**
+ * Frase para el resumen de la tarjeta (va antes de "Revisa la lista…"); '' si no aplica.
+ * @param {object} result — salida de compareExcelPdf() (no null)
+ */
+export function sinCajasNote(result) {
+  const rutas = rutasSinCajas(result);
+  if (!rutas.length) return '';
+  const lista = rutas.slice(0, 8).join(', ') + (rutas.length > 8 ? '…' : '');
+  return `${rutas.length === 1 ? 'La ruta' : 'Las rutas'} ${lista} ${rutas.length === 1 ? 'está' : 'están'} en el ruteo pero sin CAJAS: `
+    + 'llena la columna CAJAS del Excel y vuelve a cargarlo. ';
+}
+
 /**
  * @param {object} result — salida de compareExcelPdf() (no null)
  * @returns {string} HTML del detalle; '' si no hay nada que mostrar
@@ -51,8 +74,7 @@ export function sourceCheckDetailHtml(result) {
     + (result.missingInPdf.length
         ? group(`Faltantes en PDF (${result.missingInPdf.length})`, list(result.missingInPdf.map(v => escH(v))))
         : '')
-    + (solo.length
-        ? group(`Encontradas solo en PDF (${solo.length}) — marca las que quieras incluir`,
-                `<div class="sc-detail-list sc-pdf-only-list">${solo.map(onlyInPdfItem).join('')}</div>`)
-        : '');
+    + pdfOnlyGroup('En el ruteo pero sin CAJAS', 'llena las CAJAS en el Excel y vuelve a cargarlo, o márcalas para incluirlas',
+                   solo.filter(o => o.sinCajas))
+    + pdfOnlyGroup('Encontradas solo en PDF', 'marca las que quieras incluir', solo.filter(o => !o.sinCajas));
 }

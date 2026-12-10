@@ -101,7 +101,7 @@ export async function saveInlineFix(incident, rawValues, user) {
   const exists = (State.catalogs[incident.source_id] || [])
     .some(r => String(r[incident.key_name] || '').trim() === String(incident.key_value || '').trim());
   if (exists) {
-    throw new Error(`${incident.key_name} "${incident.key_value}" ya existe en el catálogo — edítalo en Administración.`);
+    throw new Error(`${incident.key_name} "${incident.key_value}" ya existe en el catálogo — edítalo en Configuración.`);
   }
 
   await CatalogStore.addRow(

@@ -22,33 +22,48 @@ import { Motion } from '../../theme-engine/motion.js';
 import { BridgeError, DEFAULT_PORT, loadConfig, saveConfig, pairedThisLoad, ping, find, download } from './bridge-client.js';
 import { FolderPanel } from '../folders/folder-panel.js';
 import { formatSize } from '../../utils/format.js';
+import { Progress } from '../../ui/progress.js';
 
 /** Orden de carga: el ruteo va antes que el status (el status elige su hoja por la fecha del ruteo). */
 const SOURCES = [
   { kind: 'ruteo',       loader: 'xls',    label: 'Ruteo' },
   { kind: 'status',      loader: 'desp',   label: 'Status de despacho' },
   { kind: 'wtms',        loader: 'wtms',   label: 'Reporte WTMS',
-    missing: 'No hay LoadPreview_*.csv de ese día en Descargas — descárgalo de WTMS y cárgalo en su fila (es lo único manual).' },
+    missing: 'No hay LoadPreview_*.csv de ese día en Descargas — descárgalo de WTMS y arrástralo a su fila.' },
   { kind: 'pdfs',        loader: 'pdf',    label: 'PDFs de cargas' },
   { kind: 'facturacion', loader: 'montos', label: 'Reporte de Facturación',
     missing: 'Aún no hay reporte de ese día: llega a las 21:00. Si ya llegó, cárgalo con «Cargar archivo» o arrástralo a su fila.' },
 ];
-/** Lo que dice la fila cuando ninguna fuente puede buscar ese archivo. */
+/**
+ * Lo que dice la fila de una fuente CON carpeta cuando no hay de dónde buscarla. Las que no están aquí (WTMS,
+ * Facturación) se cargan a mano y su fila ya lo dice (etiqueta «A mano»): no se les añade nada.
+ */
 const NO_SOURCE = {
-  ruteo:       'Elige su carpeta en Configuración (una sola vez) o cárgalo con «Cargar archivo».',
-  status:      'Elige su carpeta en Configuración (una sola vez) o cárgalo con «Cargar archivo».',
-  pdfs:        'Elige su carpeta en Configuración (una sola vez) o cárgalos con «Carpeta del día».',
-  wtms:        'Cárgalo con «Cargar archivo» o arrástralo a su fila: es lo único manual (descárgalo de WTMS).',
-  facturacion: 'Cárgalo con «Cargar archivo» o arrástralo a su fila (la facturación no se lee de carpeta por ahora).',
+  ruteo:  'Elige su carpeta en Configuración (una sola vez) o cárgalo con «Cargar archivo».',
+  status: 'Elige su carpeta en Configuración (una sola vez) o cárgalo con «Cargar archivo».',
+  pdfs:   'Elige su carpeta en Configuración (una sola vez) o cárgalos con «Carpeta del día».',
 };
 
 const $ = id => document.getElementById(id);
+const rowOf = kind => $('bridgeList').querySelector(`[data-kind="${kind}"]`);
 let _loaders = {};
 let _busy = false;
 
+/** Cierre de «Buscar y cargar»: si solo faltan las fuentes a mano, es un «Listo» que las nombra. → {text, ok} */
+function outcome(loaded, manual) {
+  const total = SOURCES.length;
+  const toLoad = manual.filter(source => !rowOf(source.kind).classList.contains('done'));
+  const have = loaded + manual.length - toLoad.length;
+  if (have === total) return { text: `Listo · ${total} de ${total} fuentes cargadas`, ok: true };
+  if (have + toLoad.length === total) {
+    return { text: `Listo · ${have} de ${total} — a mano: ${toLoad.map(source => source.label).join(' y ')}`, ok: true };
+  }
+  return { text: `${have} de ${total} fuentes cargadas — revisa las filas que faltan`, ok: false };
+}
+
 /** Resultado del último intento de carga de UNA fuente, en su fila de la tabla (state: wait|run|ok|miss|err). */
 function setRow(kind, state, text) {
-  const row = $('bridgeList').querySelector(`[data-kind="${kind}"]`);
+  const row = rowOf(kind);
   row.dataset.load = state;
   row.querySelector('[data-origin]').textContent = text;
 }
@@ -122,6 +137,8 @@ async function loadDay() {
   $('btnBridgeLoad').disabled = true;
   showMessage('');
   renderRows();
+  let loaded = 0;
+  const manual = [];   // sin carpeta ni Bridge: se cargan a mano (su fila ya lo dice)
   try {
     // Primero lo que pide un clic reciente (permiso de las carpetas), después el resto.
     const folders = await FolderPanel.provider();
@@ -130,14 +147,17 @@ async function loadDay() {
       showMessage('Aún no hay de dónde cargar: elige tus carpetas en Configuración (una sola vez), o conecta el Bridge con su token.');
       return;
     }
-    let loaded = 0;
+    Progress.begin(SOURCES.length);
     for (const source of SOURCES) {
+      Progress.step(source.label);
       const provider = folders.has(source.kind) ? folders : bridge?.provider;
       let ok = false;
       if (provider) ok = await loadSource(provider, source, fecha);
       else if (bridge?.error) setRow(source.kind, 'err', bridge.error.message);
-      else setRow(source.kind, 'miss', NO_SOURCE[source.kind]);
+      else if (NO_SOURCE[source.kind]) setRow(source.kind, 'miss', NO_SOURCE[source.kind]);
+      else manual.push(source);
       loaded += ok ? 1 : 0;
+      Progress.done();
     }
     if (folders.pending.length) {
       const names = folders.pending.map(kind => SOURCES.find(source => source.kind === kind)?.label ?? kind);
@@ -147,10 +167,13 @@ async function loadDay() {
       showMessage(bridge.error.message, 'err');
       if (bridge.error.code === 'token') $('bridgeSetup').open = true;
     }
-    Motion.toast(`${loaded} de ${SOURCES.length} fuentes cargadas.`, loaded === SOURCES.length ? 'ok' : 'info');
+    const { text, ok } = outcome(loaded, manual);
+    Motion.toast(text, ok ? 'ok' : 'info');
   } catch (e) {
     showMessage(e.message, 'err');
   } finally {
+    const { text, ok } = outcome(loaded, manual);
+    Progress.end(text, ok);
     _busy = false;
     $('btnBridgeLoad').disabled = false;
   }

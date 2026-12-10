@@ -216,7 +216,7 @@ import { getInlineFix } from '../features/incidents/inline-fix.js';
 import { renderCitaPatterns as _renderCitaPatterns, setCitaPatternStatus as _setCitaPatternStatus } from './cita-pattern-ui.js';
 import { retornoDupCard, retornoCancelCard } from './retorno-dup-ui.js';
 import { renderFixChanges } from './fix-changes.js';
-import { sourceCheckDetailHtml } from './source-check-detail.js';
+import { sourceCheckDetailHtml, sinCajasNote } from './source-check-detail.js';
 import { RULE_RETORNO_DUP, RULE_RETORNO_CANCEL } from '../features/validation/retorno-dup.js';
 import { Motion } from '../theme-engine/motion.js';
 import { Progress } from './progress.js';
@@ -438,7 +438,8 @@ showAuthFull() {
    * @param {string} key — 'pdf'|'xls'|'wtms'|'desp'|'montos'
    * @param {boolean} done — true = fuente cargada (tarjeta en verde)
    * @param {string} statusText — texto corto (ej. 'Completo')
-   * @param {string} subText — detalle (ej. '42 archivos · 238 entregas')
+   * @param {string} [subText] — detalle (ej. '42 archivos · 238 entregas'); sin él vuelve el texto de
+   *   index.html (única fuente de los textos en reposo: así reiniciar no los cambia)
    */
   setSourceStatus(key, done, statusText, subText) {
     const suffix = SOURCE_ID[key];
@@ -454,7 +455,10 @@ showAuthFull() {
       }
     }
     if (status) status.textContent = statusText;
-    if (sub)    sub.textContent    = subText;
+    if (sub) {
+      sub.dataset.idle ??= sub.textContent;
+      sub.textContent = subText ?? sub.dataset.idle;
+    }
   },
 
   /**
@@ -642,7 +646,7 @@ showAuthFull() {
     const sinPdfNote = sinPdf.length
       ? `Falta el PDF de ${plural(sinPdf.length, 'ruta')}: ${sinPdf.slice(0, 8).map(s => s.ruta).join(', ')}${sinPdf.length > 8 ? '…' : '.'} `
       : '';
-    summary.textContent = `${conteoNote}${sinPdfNote}`
+    summary.textContent = `${conteoNote}${sinPdfNote}${sinCajasNote(result)}`
       + (result.diffCount ? `Solo ${result.matchCount} de ${Math.max(result.excelCount, result.pdfCount)} entregas cuadran. ` : '')
       + 'Revisa la lista antes de continuar (no bloquea).';
     // Abierto por defecto: si hay diferencias, se ven sin dar clic.
@@ -681,15 +685,7 @@ showAuthFull() {
     document.getElementById('errLogInner').textContent = '';
   },
 
-  // ── Preview del Status de despacho (features/despacho-panel.js) ──
-  renderPastePreview(preview, idx) {
-    const cols = [['ruta', 'RUTA'], ['hrDesp', 'H. DESP'], ['caseta', 'SALIDA CASETA'], ['wtms', 'USUARIO WTMS'], ['idIda', 'ID MASTER']]
-      .filter(([k]) => idx[k] !== undefined);
-    document.getElementById('ppHead').innerHTML = '<tr>' + cols.map(([, label]) => `<th>${label}</th>`).join('') + '</tr>';
-    document.getElementById('ppBody').innerHTML = preview.map(r =>
-      '<tr>' + cols.map(([k]) => `<td>${escH(r[k])}</td>`).join('') + '</tr>').join('');
-    document.getElementById('pastePreview').classList.add('on');
-  },
+  // ── Mensajes de la fila del Status de despacho (features/despacho-panel.js) ──
   setPasteSt(msg, cls) {
     const el = document.getElementById('pasteSt');
     el.className   = 'paste-status' + (cls ? ' ' + cls : '');
@@ -1993,6 +1989,7 @@ showAuthFull() {
     State.xlsData  = null;
     State.xlsSource = null;
     State.xlsLabel  = '';
+    State.xlsSinCajas = new Set();
     State.factData = new Map();
     // despData / statusBook y la tarjeta "Status de despacho": los reinicia
     // DespachoPanel.reset() (features/despacho-panel.js), único dueño — lo
@@ -2014,10 +2011,10 @@ showAuthFull() {
     State.sveLastQuality = 100;
     State.captureStartedAt = null;
 
-    UI.setSourceStatus('pdf',  false, 'Pendiente', 'Carpeta completa del día — ida y retorno se separan solos');
+    UI.setSourceStatus('pdf',  false, 'Pendiente');
     UI.setSourceStatus('xls',  false, 'Pendiente', UI.xlsCardText(State.mode).sub);
-    UI.setSourceStatus('wtms', false, 'Pendiente', 'Archivo .csv descargado de WTMS');
-    UI.setSourceStatus('montos', false, 'Pendiente', 'Reporte de mainframe (monto por factura)');
+    UI.setSourceStatus('wtms', false, 'Pendiente');
+    UI.setSourceStatus('montos', false, 'Pendiente');
     UI.setSourceProcessing('pdf',  false);
     UI.setSourceProcessing('xls',  false);
     UI.setSourceProcessing('wtms', false);
