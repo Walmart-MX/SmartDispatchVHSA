@@ -244,10 +244,6 @@ body:not(.app-authed) .shell{display:none!important}
   50%{transform:scale(1.15)}
 }
 
-.paste-cols{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
-.pcol{font-family:var(--mono);font-size:9px;font-weight:600;padding:2px 7px;border-radius:4px}
-.pcol-key{background:var(--blue-soft);color:var(--blue);border:1px solid var(--blue)}
-.pcol-val{background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet)}
 .paste-ta{
   width:100%;background:var(--surface-2);border:1.5px solid var(--border-2);border-radius:var(--r);
   color:var(--text);font-family:var(--mono);font-size:11px;padding:9px 12px;resize:vertical;
@@ -262,7 +258,6 @@ body:not(.app-authed) .shell{display:none!important}
 .paste-status.proc{color:var(--amber-ink)}
 .paste-status.warn{color:var(--amber-ink)}
 .desp-sheet{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;font-weight:600}
-.desp-sheet[hidden]{display:none}
 .desp-sheet select{
   font:inherit;font-family:var(--mono);padding:4px 8px;border:1.5px solid var(--border-2);
   border-radius:var(--r);background:var(--surface-2);color:var(--text);
@@ -270,11 +265,6 @@ body:not(.app-authed) .shell{display:none!important}
 .desp-manual{margin-top:10px}
 .desp-manual summary{cursor:pointer;font-size:11px;font-weight:600;color:var(--text-2)}
 .desp-manual[open] summary{margin-bottom:8px}
-.paste-preview{margin-top:8px;overflow-x:auto;max-height:90px;border:1px solid var(--border);border-radius:var(--r);display:none}
-.paste-preview.on{display:block}
-.paste-preview table{font-family:var(--mono);font-size:9px;border-collapse:collapse;width:100%}
-.paste-preview th{background:var(--surface-2);color:var(--violet);padding:5px 10px;text-align:left;position:sticky;top:0;border-bottom:1px solid var(--border)}
-.paste-preview td{padding:4px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
 
 /* ── VALIDACIÓN DE FUENTES — Excel vs PDF (NUEVO, ago-2026) ──
    Ver features/source-check.js (cálculo) y ui.js → renderSourceCheck()
@@ -784,7 +774,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
 .exp-sub{font-size:12.5px;color:var(--text-3);max-width:420px;margin:0 auto 22px;line-height:1.6}
 .exp-btn{font-size:13px;padding:12px 26px}
 
-/* ══════════════════ ADMINISTRACIÓN ══════════════════ */
+/* ══════════════════ CONFIGURACIÓN (menú lateral; el resto en features/config/config.css) ══════════════════ */
 .admin-layout{display:grid;grid-template-columns:200px 1fr;gap:16px}
 @media (max-width:760px) {.admin-layout{grid-template-columns:1fr}}
 .admin-nav{display:flex;flex-direction:column;gap:3px}
@@ -848,7 +838,6 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
    siempre; el modo macro es una salida secundaria para casos puntuales.
    En sin macro solo se ve un enlace discreto; en modo macro, un aviso
    ámbar que no deja olvidar que se está fuera del flujo normal. */
-.mode-note [hidden]{display:none!important}
 .mode-note-link{font-family:var(--ui);font-size:11px;font-weight:600;color:var(--text-2);text-decoration:underline;padding:4px 2px;border-radius:4px}
 .mode-note-link:hover{color:var(--brand-accent)}
 .mode-note-link:focus-visible,.mode-note-macro .btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
@@ -1126,12 +1115,11 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
     <div class="tb-spacer"></div>
     <!-- Día operativo en uso (lo elige Preparación; por defecto hoy). Clic = ir a cambiarlo. -->
     <button type="button" class="tb-day" id="tbDay" title="Día operativo en uso — clic para cambiarlo en Preparación">—</button>
-    <button type="button" class="tb-cfg" id="btnConfig" title="Centro de configuración: carpetas y mes en uso" aria-label="Configuración">
+    <button type="button" class="tb-cfg" id="btnConfig" title="Configuración: carpetas, catálogos y mantenimiento" aria-label="Configuración">
       <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
       <span>Configuración</span>
     </button>
     <button class="tb-btn" id="btnHistoryOpen" title="Historial de procesamientos" aria-label="Historial de procesamientos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg></button>
-    <button class="tb-btn" id="btnAdmin" title="Administración (catálogos)" aria-label="Administración"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></button>
     <button class="tb-btn" id="btnTheme" title="Cambiar tema" aria-label="Cambiar entre tema claro y oscuro"><!-- ícono: ui.js applyTheme --></button>
     <div class="tb-ornament" id="tbOrnament" aria-hidden="true"></div>
     <div class="tb-user-wrap">
@@ -1149,7 +1137,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Mi cuenta y apariencia
         </button>
         <button type="button" class="um-item" role="menuitem" id="umConfig">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Centro de configuración
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Configuración
         </button>
         <div class="um-sep" role="separator"></div>
         <button type="button" class="um-item" role="menuitem" id="umSwitch">
@@ -1170,7 +1158,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
         <div>
           <div class="eyebrow">Paso 1 de 3</div>
           <div class="screen-title">Preparación del día operativo</div>
-          <div class="screen-sub">Carga las 5 fuentes del día — SmartDispatch valida y cruza todo automáticamente.</div>
+          <div class="screen-sub">«Buscar y cargar» trae ruteo, status y PDFs de tus carpetas; WTMS y Facturación se cargan a mano. SmartDispatch valida y cruza todo.</div>
         </div>
         <!-- Día operativo (se sugiere HOY: features/work-day.js) + carga automática desde las carpetas configuradas -->
         <div class="prep-day">
@@ -1187,10 +1175,17 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
         </div>
       </div>
 
-      <!-- Carpetas: el estado se pinta desde features/folders/folder-panel.js; configurarlas vive en «Configuración» -->
-      <div class="prep-folders" id="prepFolders" data-tone="warn">
-        <span class="chip-state"><span data-text>Carpetas…</span></span>
-        <button type="button" class="link-btn" data-open-screen="config">Configurar carpetas</button>
+      <!-- Carpetas (como el «Falta configurar» del Centro de control CCP): lo pinta features/folders/folder-panel.js.
+           Mientras falte algo es una tarjeta que invita; con todo listo baja a un renglón verde. -->
+      <div class="setup-banner prep-setup" id="prepFolders" data-tone="warn" role="status" aria-live="polite">
+        <span class="setup-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg></span>
+        <div class="setup-text">
+          <span class="setup-kicker">Configuración de este equipo</span>
+          <strong data-text>Revisando tus carpetas…</strong>
+          <small data-sub></small>
+          <div class="setup-progress"><div class="setup-dots" data-dots aria-hidden="true"></div><span data-count></span></div>
+        </div>
+        <button type="button" class="btn btn-primary" data-setup-go>Configurar ahora</button>
       </div>
       <div class="msg-box" id="bridgeMsg" role="alert" hidden></div>
 
@@ -1246,33 +1241,22 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
           <span class="chip-state src-status" id="despStatus">Pendiente</span>
           <div class="src-actions"><button type="button" class="btn btn-ghost btn-sm" data-load="fileDESP"><span class="when-wait">Cargar archivo</span><span class="when-done">Reemplazar</span></button></div>
           <input type="file" id="fileDESP" accept=".xlsm,.xlsx,.xls" aria-label="Subir el STATUS de despacho del mes" hidden>
+          <!-- Solo lo que se usa: elegir otra hoja si la del ruteo no está y el pegado manual (plan B). El resumen de
+               columnas/vista previa se retiró (dic-2026): repetía lo que ya dice la fila (rutas · hoja · archivo). -->
           <div class="src-extra">
-            <div class="desp-file">Archivo: <span id="despFileName">ninguno todavía</span></div>
-            <div class="paste-cols" aria-label="Columnas que se leen del Status">
-              <span class="pcol pcol-key">B · RUTA</span>
-              <span class="pcol pcol-val">U · H. DESP</span>
-              <span class="pcol pcol-val">W · ID MASTER</span>
-              <span class="pcol pcol-val">AF · SALIDA (caseta)</span>
-              <span class="pcol pcol-val">AH · USUARIO WTMS</span>
-            </div>
             <div class="desp-sheet" id="despSheetRow" hidden>
-              <label for="despSheet">Día operativo</label>
+              <label for="despSheet">Hoja del STATUS</label>
               <select id="despSheet"></select>
             </div>
+            <div class="paste-status" id="pasteSt" role="status" aria-live="polite"></div>
             <details class="desp-manual" id="despManual">
               <summary>¿No tienes el archivo? Pégalo manualmente</summary>
               <textarea class="paste-ta" id="pasteArea" aria-label="Pegar el Status desde Excel" placeholder="Copia la hoja del día desde la columna A, con el encabezado → Ctrl+V aquí"></textarea>
               <div class="paste-actions">
                 <button class="btn btn-primary btn-sm" id="btnParse">&#9654; Procesar</button>
+                <button class="btn btn-ghost btn-sm" id="btnPasteClear">&#10005; Limpiar</button>
               </div>
             </details>
-            <div class="paste-actions">
-              <button class="btn btn-ghost btn-sm" id="btnPasteClear">&#10005; Limpiar</button>
-            </div>
-            <div class="paste-status" id="pasteSt" role="status" aria-live="polite"></div>
-            <div class="paste-preview" id="pastePreview">
-              <table><thead id="ppHead"></thead><tbody id="ppBody"></tbody></table>
-            </div>
           </div>
         </li>
         <li class="src-row" id="dropPDF" data-kind="pdfs">
@@ -1290,8 +1274,8 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
         <li class="src-row" id="dropWTMS" data-kind="wtms">
           <span class="src-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg></span>
           <div class="src-main">
-            <div class="src-name"><strong>Reporte WTMS</strong></div>
-            <div class="src-sub" id="wtmsSub">Archivo .csv — descárgalo de WTMS (es lo único que se carga a mano)</div>
+            <div class="src-name"><strong>Reporte WTMS</strong><span class="src-tag">A mano</span></div>
+            <div class="src-sub" id="wtmsSub">LoadPreview .csv del día — descárgalo de WTMS y arrástralo aquí</div>
             <div class="src-origin" data-origin></div>
           </div>
           <span class="chip-state src-status" id="wtmsStatus">Pendiente</span>
@@ -1301,8 +1285,8 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
         <li class="src-row" id="dropMONTOS" data-kind="facturacion">
           <span class="src-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 2h16v20l-3-2-3 2-3-2-3 2-4-2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span>
           <div class="src-main">
-            <div class="src-name"><strong>Reporte de Facturación</strong></div>
-            <div class="src-sub" id="montosSub">Reporte de mainframe (monto por factura) · lo manda QA al cierre del día</div>
+            <div class="src-name"><strong>Reporte de Facturación</strong><span class="src-tag">A mano</span></div>
+            <div class="src-sub" id="montosSub">Monto por factura — llega por correo al cierre del día; arrástralo aquí</div>
             <div class="src-origin" data-origin></div>
           </div>
           <span class="chip-state src-status" id="montosStatus">Pendiente</span>
@@ -1347,251 +1331,80 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
          tienen incidencias), pero se accede desde Administración
          (ver botón "📋 Mesa de Trabajo" con data-admin-goto="table"
          más abajo) en vez de ser un paso obligatorio del stepper. -->
-    <!-- ══════════ CENTRO DE CONFIGURACIÓN ══════════ -->
+    <!-- ══════════ CONFIGURACIÓN (dic-2026: incluye lo que era «Administración») ══════════
+         Una sola pantalla para todo lo que NO es del día a día. Menú lateral (core/app.js → #adminNav):
+         data-admin="x" muestra su .admin-panel · data-admin-goto="table" navega a la Mesa de Trabajo ·
+         #cfgAppearance abre el modal «Mi cuenta y apariencia» (features/config/config-screen.js).
+         «Carpetas y día» = features/config/config-screen.js + features/folders/folder-panel.js. -->
     <section class="screen" data-screen="config">
       <div class="screen-hd">
         <div>
-          <div class="eyebrow">Ajustes de este equipo</div>
-          <div class="screen-title">Centro de configuración</div>
-          <div class="screen-sub">Elige una vez dónde vive cada fuente y la app la recuerda. Aquí ves qué mes y qué archivo está usando cada una.</div>
-        </div>
-      </div>
-
-      <div class="setup-banner" id="cfgBanner" data-tone="warn" role="status" aria-live="polite">
-        <div>
-          <strong id="cfgBannerTitle">Revisando tus carpetas…</strong>
-          <small id="cfgBannerSub"></small>
-          <small id="cfgBannerDiag" hidden></small>
-          <div class="setup-dots" id="cfgDots" aria-hidden="true"></div>
-        </div>
-        <button type="button" class="btn btn-ghost" id="cfgBannerRepair" hidden>Reparar y reintentar</button>
-        <button type="button" class="btn btn-primary" id="cfgBannerAction" hidden>Configurar ahora</button>
-      </div>
-
-      <section class="card cfg-card rise" aria-labelledby="cfgMonthTitle" style="--i:0">
-        <h2 id="cfgMonthTitle">Mes y día en uso</h2>
-        <div class="cfg-stats">
-          <div class="cfg-stat"><span>Día operativo</span><strong id="cfgDay">—</strong></div>
-          <div class="cfg-stat"><span>Mes en uso</span><strong id="cfgMonthName">—</strong></div>
-          <div class="cfg-stat"><span>Semana fiscal</span><strong id="cfgWeek">—</strong></div>
-          <button type="button" class="btn btn-ghost btn-sm" id="cfgChangeDay">Cambiar día</button>
-        </div>
-        <p class="cfg-note">Se sugiere HOY y se cambia en Preparación. Cada fuente busca en la carpeta de ese mes: ruteo y status por mes, PDFs por semana fiscal.</p>
-      </section>
-
-      <section class="card cfg-card rise" aria-labelledby="cfgFoldersTitle" style="--i:1">
-        <h2 id="cfgFoldersTitle">Fuentes: dónde vive cada una</h2>
-        <p class="cfg-note">Elige cada carpeta <b>una sola vez</b> en este equipo. En la ventana puedes <b>pegar la ruta completa</b> en la barra de direcciones. Edge pide permiso de lectura una vez por sesión: elige <b>Permitir</b> (y, si te la ofrece, «Permitir en cada visita»). El reporte WTMS es lo único que se carga a mano.</p>
-        <p class="msg-box" id="folderMsg" role="alert" data-type="err" hidden></p>
-        <ul class="cfg-list" id="folderList"></ul>
-      </section>
-
-      <section class="card cfg-card rise" aria-labelledby="cfgLookTitle" style="--i:2">
-        <h2 id="cfgLookTitle">Apariencia</h2>
-        <p class="cfg-note">Tema claro u oscuro y la intensidad de los efectos del mes (luces, partículas, ornamentos). Los colores son siempre los de Walmart.</p>
-        <button type="button" class="btn btn-ghost btn-sm" id="cfgAppearance">Abrir «Mi cuenta y apariencia»</button>
-      </section>
-
-      <details class="card cfg-card cfg-advanced rise" id="bridgeSetup" style="--i:3">
-        <summary id="bridgeSetupSummary">Avanzado: conectar con el Bridge (opcional)</summary>
-        <p class="cfg-note">Solo si aún usas el Bridge (el WTMS de Descargas): abre <b>Iniciar SmartDispatch Bridge.cmd</b> (carpeta <code>bridge</code>) y pega su token aquí una sola vez. No hace falta para lo de todos los días.</p>
-        <div class="cfg-bridge-row">
-          <label>Token <input type="password" id="bridgeToken" autocomplete="off" spellcheck="false"></label>
-          <label>Puerto <input type="number" id="bridgePort" min="1024" max="65535"></label>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnBridgeSave">Guardar</button>
-        </div>
-      </details>
-    </section>
-
-    <section class="screen" data-screen="table">
-      <div class="screen-hd">
-        <div>
-          <div class="eyebrow">🗂️ Vista completa · acceso desde Administración</div>
-          <div class="screen-title">Mesa de trabajo</div>
-          <div class="screen-sub" id="worktableSub">Carga las 4 fuentes en Preparación para comenzar.</div>
-        </div>
-        <button class="btn btn-primary" id="btnGoFix">← Volver a Correcciones</button>
-      </div>
-
-      <div class="toolbar">
-        <div class="search-wrap">
-          <span class="search-ico">🔍</span>
-          <input class="search" id="tableSearch" placeholder="Buscar por ruta, factura, tienda, operador, tractor…">
-        </div>
-        <div class="filter-chips" id="filterChips"><!-- generado por ui.js --></div>
-        <div class="toolbar-spacer"></div>
-      </div>
-
-      <div class="tbl-wrap">
-        <div class="tbl-scroll">
-          <table class="dtbl">
-            <thead><tr>
-              <th class="key">Ruta</th><th>Operador</th><th>Lic.</th><th>Tarimas</th><th>Marchamo</th>
-              <th>Factura</th><th>Monto</th><th>Tienda</th><th>Tractor</th><th>Remolque</th><th>Estado</th><th></th>
-            </tr></thead>
-            <tbody id="mainTbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ══════════ CORRECCIONES ══════════ -->
-    <section class="screen" data-screen="fix">
-      <div class="screen-hd">
-        <div>
-          <div class="eyebrow">Paso 2 de 3</div>
-          <div class="screen-title">Correcciones</div>
-          <!-- NUEVO (ago-2026 — "reabrir para corregir"): id agregado
-               para que UI.renderFixList() pueda alternar el texto entre
-               el flujo normal y el aviso de sesión reabierta desde el
-               Historial (ver ui.js → FIX_SUB_DEFAULT/FIX_SUB_REVIEW). -->
-          <div class="screen-sub" id="fixScreenSub">Resuelve cada incidencia sin salir de esta pantalla — un campo, un valor, listo.</div>
-        </div>
-        <!-- Acceso SIEMPRE visible a Calidad — NUEVO (jul-2026, Etapa 4).
-             Mismo destino que #btnGoQuality (más abajo, dentro del
-             estado "todo corregido"), pero disponible en todo momento
-             — antes solo aparecía cuando ya no quedaban incidencias. -->
-        <button class="btn btn-ghost btn-sm" id="btnGoQualityHeader">&#128202; Ver calidad y exportar &rarr;</button>
-      </div>
-
-      <div class="fix-hd">
-        <div>
-          <div class="fix-counter" id="fixCounter">0</div>
-          <div class="fix-counter-label">incidencias pendientes</div>
-        </div>
-        <div class="fix-progress-track"><div class="fix-progress-fill" id="fixProgress" style="width:0%"></div></div>
-        <!-- Botón tricolor "Continuar a Exportación" — NUEVO (jul-2026).
-             Color/texto gobernados por UI._updateFixContinueBtn() (ui.js),
-             llamada desde renderFixList(). Nunca bloquea la navegación —
-             es informativo; el gate real vive en la pantalla Exportación. -->
-        <button class="fix-continue-btn ok" id="btnFixContinue" disabled>Continuar a Exportación →</button>
-      </div>
-
-      <div class="fix-list" id="fixList"></div>
-
-      <div class="fix-empty" id="fixEmpty">
-        <div class="fix-empty-ico" id="fixEmptyIco">📥</div>
-        <div class="fix-empty-title" id="fixEmptyTitle">Aún no hay datos</div>
-        <div class="fix-empty-sub" id="fixEmptySub">Completa las 4 fuentes en Preparación para empezar a corregir.</div>
-        <div style="margin-top:18px"><button class="btn btn-amber" id="btnGoQuality">Ver calidad y exportar &rarr;</button></div>
-      </div>
-
-      <!-- Cambios guardados — NUEVO (oct-2026). Antes (lo que detectó la
-           app) contra después (lo corregido) de cada guardado, con
-           Deshacer. Cerrado por defecto: lo terminado ocupa una línea.
-           Contenido: ui/fix-changes.js. Clic de Deshacer: core/app.js. -->
-      <details class="fix-changes" id="fixChangesSection" hidden>
-        <summary><span id="fixChangesCount">0 cambios guardados</span><span class="fix-changes-hint">ver antes y después</span></summary>
-        <ul class="fix-changes-list" id="fixChangesList"></ul>
-      </details>
-
-      <!-- Cita — SIEMPRE informativa, nunca bloquea la exportación.
-           Se muestra aparte y NO cuenta en el contador de incidencias
-           pendientes (decisión confirmada con EduarDo) — no todas las
-           entregas requieren cita, así que tratarla como "pendiente"
-           urgente sería engañoso. -->
-      <div class="fix-info-section" id="fixInfoSection" style="display:none">
-        <div class="fix-info-hd">
-          <div class="eyebrow">📅 Citas sin capturar</div>
-          <span>— informativo, no bloquea la exportación</span>
-        </div>
-        <div class="fix-list" id="fixInfoList"></div>
-      </div>
-    </section>
-
-    <!-- ══════════ CALIDAD + EXPORTACIÓN ══════════ -->
-    <!-- CAMBIO (nov-2026): el Dashboard de Calidad vivía en una pantalla
-         fuera del stepper y solo se llegaba con dos botones — "se perdía".
-         Ahora es la cabecera del paso 3: calidad del día → exportar →
-         detalle por métrica. Mismos IDs: UI.renderQualityScreen() y
-         UI.renderExportScreen() no cambian de contrato. -->
-    <section class="screen" data-screen="export">
-      <div class="screen-hd">
-        <div>
-          <div class="eyebrow">Paso 3 de 3</div>
-          <div class="screen-title">Calidad y exportación</div>
-          <div class="screen-sub">Revisa la calidad del día y genera el Excel unificado — queda guardado en el historial permanente.</div>
-        </div>
-      </div>
-
-      <div class="q-hero">
-        <div class="q-ring-wrap">
-          <div class="q-ring-badge" id="qRingBadge">&#128202;</div>
-          <div class="q-ring-num"><strong id="qRingNum">—</strong><span>CALIDAD FINAL</span></div>
-        </div>
-        <div class="q-hero-info">
-          <div class="q-hero-title" id="qHeroTitle">Aún no hay datos</div>
-          <div class="q-hero-sub" id="qHeroSub">Completa las 4 fuentes en Preparación y corrige las incidencias para ver el resultado aquí.</div>
-          <div class="q-before-after">
-            <div class="q-ba-item"><div class="q-ba-num" id="qBaInitial" style="color:rgba(255,255,255,.5)">—</div><div class="q-ba-label">Inicial</div></div>
-            <div class="q-ba-arrow">→</div>
-            <div class="q-ba-item"><div class="q-ba-num" id="qBaFinal" style="color:var(--amber)">—</div><div class="q-ba-label">Final</div></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card card-pad">
-        <div class="exp-stage">
-          <div class="exp-icon" id="expIcon">📥</div>
-          <div class="exp-title" id="expTitle">Cargando…</div>
-          <div class="exp-sub" id="expSub"></div>
-          <button class="btn btn-amber exp-btn" id="btnExport" disabled>⬇ Exportar Excel del día</button>
-        </div>
-        <!-- #exportGate — "Exportar de todas formas" cuando hay
-             críticos pendientes. Mismo elemento/lógica que ya existía
-             (ui.js → renderSVE()); solo cambió su ubicación visual. -->
-        <div class="export-gate" id="exportGate" style="border-radius:var(--r-lg);margin-top:16px">
-          <div class="gate-msg">
-            <strong>⚠ Exportación bloqueada</strong>
-            <span>Existen errores críticos. Corrígelos antes de continuar, o acepta la responsabilidad.</span>
-          </div>
-          <button class="btn btn-danger-outline btn-sm" id="btnForceExport">Exportar de todas formas →</button>
-        </div>
-      </div>
-
-      <div class="q-detail-hd">Detalle de calidad</div>
-      <div class="q-metrics" id="qMetrics"></div>
-    </section>
-
-    <!-- ══════════ ADMINISTRACIÓN ══════════ -->
-    <section class="screen" data-screen="admin">
-      <div class="screen-hd">
-        <div>
-          <div class="eyebrow">Fuera del flujo operativo</div>
-          <div class="screen-title">Administración</div>
-          <div class="screen-sub">Catálogos y configuración de baja frecuencia — no interrumpen la operación diaria.</div>
+          <div class="eyebrow">Fuera del flujo diario</div>
+          <div class="screen-title">Configuración</div>
+          <div class="screen-sub">Carpetas de este equipo, catálogos y mantenimiento: lo que se ajusta de vez en cuando, en un solo lugar.</div>
         </div>
       </div>
 
       <div class="admin-layout">
-        <div class="admin-nav" id="adminNav">
-          <!-- NUEVO (jul-2026 — Etapa 4): acceso directo a Mesa de
-               Trabajo — ver core/app.js (listener de #adminNav,
-               chequeo de [data-admin-goto] ANTES del toggle genérico
-               de sub-paneles). A diferencia de los botones de abajo,
-               este NO activa un .admin-panel — navega a otra pantalla
-               completa (goStep('table')). -->
-          <button class="admin-nav-item" data-admin-goto="table">📋 Mesa de Trabajo</button>
-          <button class="admin-nav-item active" data-admin="pool">🚚 Pool Real</button>
-          <button class="admin-nav-item" data-admin="ventana">🏬 Ventana de Recibo</button>
-          <button class="admin-nav-item" data-admin="lic">🪪 Licencias</button>
-          <button class="admin-nav-item" data-admin="cache">🗄️ Caché de facturas</button>
-          <button class="admin-nav-item" data-admin="maint">🩺 Centro de Mantenimiento</button>
-          <button class="admin-nav-item" data-admin="hist">🗂️ Historial</button>
-           <button class="admin-nav-item" data-admin="users">🧑‍🤝‍🧑 Usuarios</button>
-          <button class="admin-nav-item" data-admin="cfg">⚙️ Configuración</button>
-        </div>
+        <nav class="admin-nav" id="adminNav" aria-label="Secciones de Configuración">
+          <span class="admin-nav-group">Este equipo</span>
+          <button type="button" class="admin-nav-item active" data-admin="equipo" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>Carpetas y día</button>
+          <button type="button" class="admin-nav-item" id="cfgAppearance" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Mi cuenta y apariencia</button>
+          <span class="admin-nav-group">Catálogos</span>
+          <button type="button" class="admin-nav-item" data-admin="pool"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Pool Real</button>
+          <button type="button" class="admin-nav-item" data-admin="ventana"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg>Ventana de Recibo</button>
+          <button type="button" class="admin-nav-item" data-admin="lic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><line x1="13" y1="10" x2="18" y2="10"/><line x1="13" y1="14" x2="18" y2="14"/></svg>Licencias</button>
+          <span class="admin-nav-group">Datos y mantenimiento</span>
+          <button type="button" class="admin-nav-item admin-nav-link" data-admin-goto="table"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>Mesa de Trabajo</button>
+          <button type="button" class="admin-nav-item" data-admin="cache"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>Caché de facturas</button>
+          <button type="button" class="admin-nav-item" data-admin="maint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Centro de Mantenimiento</button>
+          <button type="button" class="admin-nav-item" data-admin="users"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Usuarios</button>
+        </nav>
 
-        <div class="card card-pad">
-          <!-- Pool Real —
-               CAMBIO (jul-2026): además del botón "Importar/Reemplazar"
-               (reemplazo masivo desde Excel, sin cambios), se agrega
-               #mcPoolAdmin — panel de alta/baja fila por fila, mismo
-               estilo visual que Licencias. Contenido generado por
-               UI.renderCatalogAdmin('poolReal') (ver ui.js) — las
-               columnas mostradas vienen de CATALOGS.poolReal.columns
-               (catalog-registry.js), no están hardcodeadas aquí. -->
+        <div class="admin-body">
+          <div class="admin-panel active" data-admin-panel="equipo">
+            <div class="setup-banner" id="cfgBanner" data-tone="warn" role="status" aria-live="polite">
+              <div>
+                <strong id="cfgBannerTitle" data-text>Revisando tus carpetas…</strong>
+                <small id="cfgBannerSub" data-sub></small>
+                <small id="cfgBannerDiag" hidden></small>
+                <div class="setup-dots" id="cfgDots" data-dots aria-hidden="true"></div>
+              </div>
+              <button type="button" class="btn btn-ghost" id="cfgBannerRepair" hidden>Reparar y reintentar</button>
+              <button type="button" class="btn btn-primary" id="cfgBannerAction" hidden>Configurar ahora</button>
+            </div>
 
+            <section class="card cfg-card rise" aria-labelledby="cfgMonthTitle" style="--i:0">
+              <h2 id="cfgMonthTitle">Mes y día en uso</h2>
+              <div class="cfg-stats">
+                <div class="cfg-stat"><span>Día operativo</span><strong id="cfgDay">—</strong></div>
+                <div class="cfg-stat"><span>Mes en uso</span><strong id="cfgMonthName">—</strong></div>
+                <div class="cfg-stat"><span>Semana fiscal</span><strong id="cfgWeek">—</strong></div>
+                <button type="button" class="btn btn-ghost btn-sm" id="cfgChangeDay">Cambiar día</button>
+              </div>
+              <p class="cfg-note">Se sugiere HOY y se cambia en Preparación. Cada fuente busca en la carpeta de ese mes: ruteo y status por mes, PDFs por semana fiscal.</p>
+            </section>
+
+            <section class="card cfg-card rise" aria-labelledby="cfgFoldersTitle" style="--i:1">
+              <h2 id="cfgFoldersTitle">Fuentes: dónde vive cada una</h2>
+              <p class="cfg-note">Elige cada carpeta <b>una sola vez</b> en este equipo. En la ventana puedes <b>pegar la ruta completa</b> en la barra de direcciones. Edge pide permiso de lectura una vez por sesión: elige <b>Permitir</b> (y, si te la ofrece, «Permitir en cada visita»). WTMS y Facturación no van por carpeta: se cargan a mano en Preparación.</p>
+              <p class="msg-box" id="folderMsg" role="alert" data-type="err" hidden></p>
+              <ul class="cfg-list" id="folderList"></ul>
+            </section>
+
+            <details class="card cfg-card cfg-advanced rise" id="bridgeSetup" style="--i:2">
+              <summary id="bridgeSetupSummary">Avanzado: conectar con el Bridge (opcional)</summary>
+              <p class="cfg-note">Solo si aún usas el Bridge (el WTMS de Descargas): abre <b>Iniciar SmartDispatch Bridge.cmd</b> (carpeta <code>bridge</code>) y pega su token aquí una sola vez. No hace falta para lo de todos los días.</p>
+              <div class="cfg-bridge-row">
+                <label>Token <input type="password" id="bridgeToken" autocomplete="off" spellcheck="false"></label>
+                <label>Puerto <input type="number" id="bridgePort" min="1024" max="65535"></label>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnBridgeSave">Guardar</button>
+              </div>
+            </details>
+          </div>
+
+          <!-- Catálogos y mantenimiento (antes «Administración»): la tarjeta solo se ve con uno de estos paneles activo -->
+          <div class="card card-pad admin-card">
            <div class="admin-panel" data-admin-panel="users">
   <div class="admin-hd"><h3>Usuarios</h3><p>Cuentas de SmartDispatch — el usuario corporativo no es editable una vez creado.</p></div>
   <div class="cat-add-row">
@@ -1609,7 +1422,7 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
   </div>
   <div class="cat-status" id="usersStatus"></div>
 </div>
-          <div class="admin-panel active" data-admin-panel="pool">
+          <div class="admin-panel" data-admin-panel="pool">
             <div class="admin-hd"><h3>Pool Real</h3><p>Placas, tractores y remolques. "Importar/Reemplazar" sustituye TODO el catálogo desde un Excel; la tabla de abajo permite agregar o eliminar un registro individual sin tocar el resto.</p></div>
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
               <div class="btn btn-ghost btn-sm cat-import-btn">
@@ -1787,20 +1600,159 @@ table.dtbl{width:100%;border-collapse:collapse;font-size:12px}
               </div>
             </div>
           </div>
-
-          <!-- Historial -->
-          <div class="admin-panel" data-admin-panel="hist">
-            <div class="admin-hd"><h3>Historial de procesamientos</h3><p>Auditoría permanente de cada exportación — quién, cuándo y con qué calidad.</p></div>
-            <button class="btn btn-primary btn-sm" id="btnHistoryOpenAdmin">🗂️ Ver historial completo</button>
-          </div>
-
-          <!-- Configuración -->
-          <div class="admin-panel" data-admin-panel="cfg">
-            <div class="admin-hd"><h3>Configuración</h3><p>Nombre de captura, tema de interfaz.</p></div>
-            <button class="btn btn-ghost btn-sm" id="btnOpenSettingsAdmin">⚙️ Abrir configuración</button>
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="screen" data-screen="table">
+      <div class="screen-hd">
+        <div>
+          <div class="eyebrow">Vista completa · acceso desde Configuración</div>
+          <div class="screen-title">Mesa de trabajo</div>
+          <div class="screen-sub" id="worktableSub">Carga las 4 fuentes en Preparación para comenzar.</div>
+        </div>
+        <button class="btn btn-primary" id="btnGoFix">← Volver a Correcciones</button>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-ico">🔍</span>
+          <input class="search" id="tableSearch" placeholder="Buscar por ruta, factura, tienda, operador, tractor…">
+        </div>
+        <div class="filter-chips" id="filterChips"><!-- generado por ui.js --></div>
+        <div class="toolbar-spacer"></div>
+      </div>
+
+      <div class="tbl-wrap">
+        <div class="tbl-scroll">
+          <table class="dtbl">
+            <thead><tr>
+              <th class="key">Ruta</th><th>Operador</th><th>Lic.</th><th>Tarimas</th><th>Marchamo</th>
+              <th>Factura</th><th>Monto</th><th>Tienda</th><th>Tractor</th><th>Remolque</th><th>Estado</th><th></th>
+            </tr></thead>
+            <tbody id="mainTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ CORRECCIONES ══════════ -->
+    <section class="screen" data-screen="fix">
+      <div class="screen-hd">
+        <div>
+          <div class="eyebrow">Paso 2 de 3</div>
+          <div class="screen-title">Correcciones</div>
+          <!-- NUEVO (ago-2026 — "reabrir para corregir"): id agregado
+               para que UI.renderFixList() pueda alternar el texto entre
+               el flujo normal y el aviso de sesión reabierta desde el
+               Historial (ver ui.js → FIX_SUB_DEFAULT/FIX_SUB_REVIEW). -->
+          <div class="screen-sub" id="fixScreenSub">Resuelve cada incidencia sin salir de esta pantalla — un campo, un valor, listo.</div>
+        </div>
+        <!-- Acceso SIEMPRE visible a Calidad — NUEVO (jul-2026, Etapa 4).
+             Mismo destino que #btnGoQuality (más abajo, dentro del
+             estado "todo corregido"), pero disponible en todo momento
+             — antes solo aparecía cuando ya no quedaban incidencias. -->
+        <button class="btn btn-ghost btn-sm" id="btnGoQualityHeader">&#128202; Ver calidad y exportar &rarr;</button>
+      </div>
+
+      <div class="fix-hd">
+        <div>
+          <div class="fix-counter" id="fixCounter">0</div>
+          <div class="fix-counter-label">incidencias pendientes</div>
+        </div>
+        <div class="fix-progress-track"><div class="fix-progress-fill" id="fixProgress" style="width:0%"></div></div>
+        <!-- Botón tricolor "Continuar a Exportación" — NUEVO (jul-2026).
+             Color/texto gobernados por UI._updateFixContinueBtn() (ui.js),
+             llamada desde renderFixList(). Nunca bloquea la navegación —
+             es informativo; el gate real vive en la pantalla Exportación. -->
+        <button class="fix-continue-btn ok" id="btnFixContinue" disabled>Continuar a Exportación →</button>
+      </div>
+
+      <div class="fix-list" id="fixList"></div>
+
+      <div class="fix-empty" id="fixEmpty">
+        <div class="fix-empty-ico" id="fixEmptyIco">📥</div>
+        <div class="fix-empty-title" id="fixEmptyTitle">Aún no hay datos</div>
+        <div class="fix-empty-sub" id="fixEmptySub">Completa las 4 fuentes en Preparación para empezar a corregir.</div>
+        <div style="margin-top:18px"><button class="btn btn-amber" id="btnGoQuality">Ver calidad y exportar &rarr;</button></div>
+      </div>
+
+      <!-- Cambios guardados — NUEVO (oct-2026). Antes (lo que detectó la
+           app) contra después (lo corregido) de cada guardado, con
+           Deshacer. Cerrado por defecto: lo terminado ocupa una línea.
+           Contenido: ui/fix-changes.js. Clic de Deshacer: core/app.js. -->
+      <details class="fix-changes" id="fixChangesSection" hidden>
+        <summary><span id="fixChangesCount">0 cambios guardados</span><span class="fix-changes-hint">ver antes y después</span></summary>
+        <ul class="fix-changes-list" id="fixChangesList"></ul>
+      </details>
+
+      <!-- Cita — SIEMPRE informativa, nunca bloquea la exportación.
+           Se muestra aparte y NO cuenta en el contador de incidencias
+           pendientes (decisión confirmada con EduarDo) — no todas las
+           entregas requieren cita, así que tratarla como "pendiente"
+           urgente sería engañoso. -->
+      <div class="fix-info-section" id="fixInfoSection" style="display:none">
+        <div class="fix-info-hd">
+          <div class="eyebrow">📅 Citas sin capturar</div>
+          <span>— informativo, no bloquea la exportación</span>
+        </div>
+        <div class="fix-list" id="fixInfoList"></div>
+      </div>
+    </section>
+
+    <!-- ══════════ CALIDAD + EXPORTACIÓN ══════════ -->
+    <!-- CAMBIO (nov-2026): el Dashboard de Calidad vivía en una pantalla
+         fuera del stepper y solo se llegaba con dos botones — "se perdía".
+         Ahora es la cabecera del paso 3: calidad del día → exportar →
+         detalle por métrica. Mismos IDs: UI.renderQualityScreen() y
+         UI.renderExportScreen() no cambian de contrato. -->
+    <section class="screen" data-screen="export">
+      <div class="screen-hd">
+        <div>
+          <div class="eyebrow">Paso 3 de 3</div>
+          <div class="screen-title">Calidad y exportación</div>
+          <div class="screen-sub">Revisa la calidad del día y genera el Excel unificado — queda guardado en el historial permanente.</div>
+        </div>
+      </div>
+
+      <div class="q-hero">
+        <div class="q-ring-wrap">
+          <div class="q-ring-badge" id="qRingBadge">&#128202;</div>
+          <div class="q-ring-num"><strong id="qRingNum">—</strong><span>CALIDAD FINAL</span></div>
+        </div>
+        <div class="q-hero-info">
+          <div class="q-hero-title" id="qHeroTitle">Aún no hay datos</div>
+          <div class="q-hero-sub" id="qHeroSub">Completa las 4 fuentes en Preparación y corrige las incidencias para ver el resultado aquí.</div>
+          <div class="q-before-after">
+            <div class="q-ba-item"><div class="q-ba-num" id="qBaInitial" style="color:rgba(255,255,255,.5)">—</div><div class="q-ba-label">Inicial</div></div>
+            <div class="q-ba-arrow">→</div>
+            <div class="q-ba-item"><div class="q-ba-num" id="qBaFinal" style="color:var(--amber)">—</div><div class="q-ba-label">Final</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-pad">
+        <div class="exp-stage">
+          <div class="exp-icon" id="expIcon">📥</div>
+          <div class="exp-title" id="expTitle">Cargando…</div>
+          <div class="exp-sub" id="expSub"></div>
+          <button class="btn btn-amber exp-btn" id="btnExport" disabled>⬇ Exportar Excel del día</button>
+        </div>
+        <!-- #exportGate — "Exportar de todas formas" cuando hay
+             críticos pendientes. Mismo elemento/lógica que ya existía
+             (ui.js → renderSVE()); solo cambió su ubicación visual. -->
+        <div class="export-gate" id="exportGate" style="border-radius:var(--r-lg);margin-top:16px">
+          <div class="gate-msg">
+            <strong>⚠ Exportación bloqueada</strong>
+            <span>Existen errores críticos. Corrígelos antes de continuar, o acepta la responsabilidad.</span>
+          </div>
+          <button class="btn btn-danger-outline btn-sm" id="btnForceExport">Exportar de todas formas →</button>
+        </div>
+      </div>
+
+      <div class="q-detail-hd">Detalle de calidad</div>
+      <div class="q-metrics" id="qMetrics"></div>
     </section>
 
   </div>
