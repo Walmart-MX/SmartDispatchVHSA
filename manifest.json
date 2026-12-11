@@ -9,8 +9,8 @@
   "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "any",
   "lang": "es-MX",
-  "background_color": "#0B1D33",
-  "theme_color": "#0B1D33",
+  "background_color": "#001E60",
+  "theme_color": "#001E60",
   "icons": [
     {
       "src": "icons/icon-192.png",

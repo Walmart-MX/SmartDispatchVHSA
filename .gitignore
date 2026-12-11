@@ -1,0 +1,20 @@
+node_modules/
+venv/
+.venv/
+.env
+.env.*
+__pycache__/
+*.pyc
+.DS_Store
+
+# Datos operativos del dia (PDFs de carga, ruteos, reportes) - nunca al repo
+docs/**/*.pdf
+docs/**/*.xls
+docs/**/*.xlsx
+docs/**/*.xlsm
+docs/**/*.csv
+docs/**/lpMAIL_*
+REVISAR/
+
+# Bridge local: el config trae el TOKEN de la maquina - nunca al repo
+bridge/sd-bridge.config.json

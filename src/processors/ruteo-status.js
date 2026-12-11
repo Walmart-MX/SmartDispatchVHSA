@@ -131,6 +131,16 @@ function hubMarker(v) {
   return /^DESCO\s+\S/.test(s) || s === 'FRIALSA' ? s : null;
 }
 
+/**
+ * Campos de RUTA (no de entrega) de una fila plana: salen del encabezado y se repiten
+ * en cada entrega (ver `base` en flattenRuteoStatus). Los usa pdf-only.js para que una
+ * entrega incluida a mano herede los datos de su ruta. Si `base` cambia, cambia aquí.
+ */
+export const ROUTE_FIELDS = [
+  'SETEO', 'TRACTOR', 'UNIDAD', 'CORTINA', 'LLEGADA', 'T.E', 'T.R',
+  'SOLICITUD', 'FORMADO', 'ENRAMPE', 'RETIRO', 'CASETA', 'TIF/FITO', '_HUB_MARCA'
+];
+
 /** Entrega = fila con DETTE numérico y CAJAS que empieza con número. Única definición. */
 const isEntrega = r => isNum(r[C.DETTE]) && isCajas(r[C.CAJAS]);
 /** Tiene tienda (DETTE numérico) pero le faltan las CAJAS: parece entrega y no lo es. */
@@ -165,11 +175,41 @@ function isRouteHeader(r, prevRow) {
 }
 
 /**
+ * ¿La fila `r` es la PRIMERA mitad de un encabezado partido en dos filas? (dic-2026,
+ * caso real 6407 del 10-12: el ID y la unidad en una fila y la cortina, el seteo y
+ * las horas en la de abajo, con la columna RUTA vacía — el equipo juntó dos rutas a
+ * mano: "SE FACTURA EN RUTA 6406 Y FISICAMENTE SE VA EN RUTA 6407".)
+ *
+ * Ninguna de las dos mitades pasa isRouteHeader() sola (la 1ª no trae cortina ni
+ * datos de ruta; la 2ª no trae ID válido y su fila anterior es entrega), así que
+ * la ruta entera se pegaba a la anterior y desaparecía. Se exige: ID válido sin
+ * datos de ruta aquí, fila anterior que no es entrega (ruta recién separada) y,
+ * abajo, CORTINA + datos de ruta con la columna RUTA vacía.
+ * @private
+ */
+function isSplitHeader(r, next, prevRow) {
+  if (!next || !isRouteId(r[C.RUTA]) || has(r[C.CORTINA])) return false;
+  if (ROUTE_EVIDENCE.some(col => has(r[col]))) return false;
+  if (prevRow && isEntrega(prevRow)) return false;
+  return has(next[C.CORTINA]) && !has(next[C.RUTA]) && ROUTE_EVIDENCE.some(col => has(next[col]));
+}
+
+/** Encabezado de una ruta partida: datos de ruta de la 2ª fila + ID y unidad de la 1ª. @private */
+function mergeSplitHeader(first, second) {
+  const head = [...second];
+  head[C.RUTA] = first[C.RUTA];
+  head[C.UNIDAD] = first[C.UNIDAD];
+  return head;
+}
+
+/**
  * Agrupa las filas en rutas: { groups: [{ head, next, body, hub }], avisos }.
  *  - Fila con CORTINA que NO es encabezado → se queda en la ruta anterior (la más
  *    cercana) y se avisa.
  *  - Entregas ANTES de la primera ruta (antes se descartaban sin avisar) → se
  *    unen a la primera ruta (la más cercana) y se avisa.
+ *  - Encabezado partido en dos filas (isSplitHeader) → una sola ruta; las dos filas
+ *    son entregas de ella.
  * @private
  */
 function groupRoutes(grid, headerIdx) {
@@ -177,13 +217,22 @@ function groupRoutes(grid, headerIdx) {
   const avisos = [];
   let lead = [];                        // filas previas a la primera ruta
   let cur = null;
+  let splitSecondRow = -1;              // 2ª mitad de un encabezado partido: ya pertenece a su ruta
+  const openRoute = (head, next) => {
+    const huerfanas = lead.filter(isEntrega).length;
+    if (huerfanas) avisos.push(`${huerfanas} entregas sin ruta (antes de la ${head[C.RUTA]}) se unieron a la ruta ${head[C.RUTA]}`);
+    groups.push(cur = { head, next, body: lead, hub: null });
+    lead = [];
+  };
   for (let i = headerIdx + 1; i < grid.length; i++) {
     const r = grid[i];
-    if (isRouteHeader(r, grid[i - 1])) {
-      const huerfanas = lead.filter(isEntrega).length;
-      if (huerfanas) avisos.push(`${huerfanas} entregas sin ruta (antes de la ${r[C.RUTA]}) se unieron a la ruta ${r[C.RUTA]}`);
-      groups.push(cur = { head: r, next: grid[i + 1], body: lead, hub: null });
-      lead = [];
+    if (i === splitSecondRow) {
+      // ya cubierta por isSplitHeader(): ni abre ruta ni se avisa
+    } else if (isRouteHeader(r, grid[i - 1])) {
+      openRoute(r, grid[i + 1]);
+    } else if (isSplitHeader(r, grid[i + 1], grid[i - 1])) {
+      openRoute(mergeSplitHeader(r, grid[i + 1]), grid[i + 1]);
+      splitSecondRow = i + 1;
     } else if (has(r[C.CORTINA])) {
       avisos.push(`fila ${i + 1} («${String(r[C.RUTA] ?? '').trim()}») no es una ruta${cur ? `: se unió a la ruta ${cur.head[C.RUTA]}` : ''}`);
     }

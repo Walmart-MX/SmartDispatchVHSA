@@ -21,6 +21,7 @@
  */
 import { State } from '../core/state.js';
 import { COL_RUTA, COL_DETTE_E, COL_DETTE_F, COL_FACT } from '../core/constants.js';
+import { ROUTE_FIELDS } from './ruteo-status.js';
 
 /** Campos de fecha que el resto de la tubería lee de una fila del Excel (ver COL_MAP['FECHA']). */
 const DATE_FIELDS = ['FECHA', '_FECHA_DMY', '_FECHA_TEXT'];
@@ -57,11 +58,21 @@ export function pdfOnlyBlocks() {
   return pdfBlocks().filter(({ key }) => !excelKeys.has(key));
 }
 
-/** Fila sintética (formato Excel) para un bloque solo-PDF; la fecha se hereda del día cargado. */
+/**
+ * Fila sintética (formato Excel) para un bloque solo-PDF; la fecha se hereda del día cargado.
+ *
+ * Si la ruta SÍ está en el ruteo (le falta esa entrega, p. ej. sin CAJAS), hereda sus datos de
+ * RUTA (cortina, seteo, tractor, horas… — ROUTE_FIELDS) de la primera fila de esa ruta: antes
+ * "Incluir" las dejaba vacías y parecía que ignoraba el ruteo (caso 6407 del 10-12).
+ * Si la ruta no está en el ruteo, no hay de dónde heredar.
+ */
 function syntheticRow(block, baseRow) {
   const row = { _pdfOnly: true };
   DATE_FIELDS.forEach(f => { if (baseRow[f] !== undefined) row[f] = baseRow[f]; });
-  row[COL_RUTA]    = clean(block.ruta);
+  const ruta = clean(block.ruta);
+  const sibling = State.xlsData.find(r => clean(r[COL_RUTA]) === ruta);
+  if (sibling) ROUTE_FIELDS.forEach(f => { if (sibling[f] !== undefined) row[f] = sibling[f]; });
+  row[COL_RUTA]    = ruta;
   row[COL_DETTE_E] = clean(block.destino);
   row[COL_DETTE_F] = clean(block.destino);
   row[COL_FACT]    = clean(block.factura);
