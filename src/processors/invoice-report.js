@@ -46,12 +46,24 @@
 const DATA_LINE_RE =
   /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.{1,25}?)\s{2,}(\d+)\s+([YN])\s+(\d+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*$/;
 
-/** Líneas de encabezado/pie repetidas por página — se descartan sin intentar parsearlas. @private */
-const SKIP_PREFIXES = ['RUN DATE', 'Report id', 'INVOICE', 'FORMAT', '-', 'DC#'];
+/**
+ * Líneas de encabezado/pie repetidas por página — se descartan sin intentar parsearlas.
+ * Dos variantes del mismo reporte (dic-2026): inglés ("INVOICE DETAIL") y
+ * español ("DETALLE FACTURA": FECH EJEC / ID Reporte / FACTURA / #CD / # Pág / Fin de Reporte).
+ * @private
+ */
+const SKIP_PREFIXES = [
+  'RUN DATE', 'Report id', 'INVOICE', 'FORMAT', '-', 'DC#',
+  'FECH EJEC', 'ID Reporte', 'FACTURA', '#CD', '# P', 'Fin de Reporte',
+];
 
-/** Extrae el prefijo de DC del encabezado ("DC#: 4659 /6151" → "4659"). @private */
+/**
+ * Extrae el prefijo de DC del encabezado: "DC#: 4659 /6151" (inglés) o
+ * "#CD: 4659 /6151" (español) → "4659".
+ * @private
+ */
 function _extractDC(raw) {
-  const m = raw.match(/DC#:\s*(\d+)/);
+  const m = raw.match(/(?:DC#|#CD)\s*:\s*(\d+)/);
   return m ? m[1] : '';
 }
 
@@ -73,7 +85,7 @@ export function processInvoiceReport(raw) {
   const text = String(raw || '');
   const dc = _extractDC(text);
   if (!dc) {
-    throw new Error('No se detectó el DC ("DC#:") en el encabezado del reporte — ¿es el archivo correcto?');
+    throw new Error('No se detectó el DC ("DC#:" / "#CD:") en el encabezado del reporte — ¿es el archivo correcto?');
   }
 
   const lines = text.split(/\r?\n/);
@@ -83,7 +95,7 @@ export function processInvoiceReport(raw) {
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    if (trimmed === 'End of report') continue;
+    if (trimmed === 'End of report' || trimmed === 'Fin de Reporte') continue;
     if (SKIP_PREFIXES.some(p => trimmed.startsWith(p)) || trimmed.includes('Page No')) continue;
 
     const m = DATA_LINE_RE.exec(line);
