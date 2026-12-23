@@ -20,7 +20,7 @@
  */
 import { FOLDER_KINDS, findInFolder } from './folder-finder.js';
 import {
-  saveFolder, loadSaved, resetStore, repairStore, describeStorage, pickFolder, ensureRead, readPermission,
+  saveFolder, loadSaved, resetStore, repairStore, describeStorage, requestPersistence, pickFolder, ensureRead, readPermission,
   describePickError, folderPickerSupported,
 } from './folder-store.js';
 import { withTimeout } from '../../utils/timeout.js';
@@ -78,6 +78,7 @@ async function syncSaved() {
     _storage = failed.length
       ? { state: 'down', problems: failed.map(({ kind, error }) => `${FOLDERS[kind].label}: ${error.message}`) }
       : { state: 'ok', problems: [] };
+    if (_storage.state === 'ok' && _saved.size) requestPersistence();   // sin esperar: protege lo ya recordado sin volver a elegirlo
   } catch (error) {
     resetStore();   // la conexión pudo quedar colgada: el siguiente intento abre una nueva
     _storage = { state: 'down', problems: [error.message] };
@@ -157,7 +158,7 @@ function applySummary(states) {
   const banner = $('cfgBanner');
   if (banner) {
     paintBanner(banner, { ...summary, dots });
-    paintDiagnostics(_storage.state === 'down');
+    paintDiagnostics({ repair: _storage.state === 'down', details: _storage.state === 'down' || summary.chosen < summary.total });
     $('cfgBannerAction').hidden = summary.tone === 'ok';
   }
   const prep = $('prepFolders');
@@ -191,14 +192,17 @@ function storageNotice() {
   return null;
 }
 
-/** Botón «Reparar» y detalle técnico: solo cuando la memoria falla (no se puede abrir DevTools en una PC ajena). */
-function paintDiagnostics(down) {
+/**
+ * Detalle técnico (no se puede abrir DevTools en una PC ajena): cuando la memoria falla o faltan carpetas por elegir
+ * (¿se borró la memoria? ¿otra dirección?). El botón «Reparar» va SOLO con la memoria caída.
+ */
+function paintDiagnostics({ repair: showRepair, details }) {
   const repair = $('cfgBannerRepair');
   const box = $('cfgBannerDiag');
-  if (repair) repair.hidden = !down;
+  if (repair) repair.hidden = !showRepair;
   if (!box) return;
-  box.hidden = !down;
-  if (!down) { _diag = null; return; }
+  box.hidden = !details;
+  if (!details) { _diag = null; return; }
   if (_diag === null) {
     _diag = 'Detalle técnico: reuniendo…';
     describeStorage().then(text => { _diag = `Detalle técnico: ${text}`; box.textContent = _diag; });
@@ -296,6 +300,7 @@ async function onPick(kind) {
     await withTimeout(saveFolder(kind, handle), SAVE_TIMEOUT_MS, 'El navegador');
     _saved.set(kind, handle);
     _session.delete(kind);
+    requestPersistence();   // sin esperar: que Edge no desaloje la carpeta recién recordada
   } catch (error) {
     resetStore();
     _session.set(kind, handle);   // no se pudo recordar: se usa igual mientras la app esté abierta

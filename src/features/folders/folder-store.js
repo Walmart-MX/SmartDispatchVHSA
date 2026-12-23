@@ -82,17 +82,32 @@ export function repairStore() {
   });
 }
 
+/**
+ * Pide al navegador que NO desaloje las carpetas recordadas cuando falte espacio en disco (sin esto el almacenamiento
+ * es «best-effort»). En Chromium/Edge no muestra ningún diálogo: lo decide por heurística (app instalada, uso frecuente...).
+ * Nunca lanza ni se atora. @returns {Promise<boolean|null>} true/false = ¿quedó persistente?; null = sin soporte o sin respuesta.
+ */
+export function requestPersistence() {
+  const storage = navigator.storage;
+  if (!storage?.persist) return Promise.resolve(null);
+  const ask = async () => (await storage.persisted()) || storage.persist();
+  return withTimeout(ask(), 1500, 'Almacenamiento persistente').catch(() => null);
+}
+
 /** Datos técnicos de la PC para quien no puede abrir las herramientas del navegador. Nunca se atora (cada dato tiene tope). */
 export async function describeStorage() {
   const quick = promise => withTimeout(Promise.resolve(promise), 1500, 'dato').catch(() => null);
   const edge = navigator.userAgent.match(/Edg\/([\d.]+)/);
   const databases = await quick(indexedDB.databases?.());
   const estimate = await quick(navigator.storage?.estimate?.());
+  const persisted = await quick(navigator.storage?.persisted?.());
   return [
     edge ? `Edge ${edge[1]}` : navigator.userAgent.slice(0, 60),
     window.matchMedia('(display-mode: standalone)').matches ? 'app instalada' : 'pestaña',
     databases ? `bases: ${databases.map(db => `${db.name} v${db.version}`).join(', ') || 'ninguna'}` : 'bases: sin respuesta',
     estimate ? `datos del sitio ${Math.round(estimate.usage / 1048576)} MB de ${Math.round(estimate.quota / 1073741824)} GB` : 'datos del sitio: sin respuesta',
+    `almacenamiento persistente: ${persisted == null ? 'sin respuesta' : persisted ? 'sí' : 'no'}`,
+    `abierta desde ${location.origin}${location.pathname}`,   // cada dirección tiene su propia memoria de carpetas
   ].join(' · ');
 }
 
